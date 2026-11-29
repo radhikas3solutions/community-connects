@@ -5,7 +5,7 @@ test.describe("UI foundation", () => {
     await page.goto("/");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Buy, sell & share with neighbors");
     await expect(page.getByRole("link", { name: /Snap & sell/ })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Browse listings" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Browse classifieds" })).toBeVisible();
   });
 
   test("language toggle switches UI to Telugu and persists", async ({ page }) => {
@@ -29,10 +29,10 @@ test.describe("UI foundation", () => {
     await ctx.close();
   });
 
-  test("browse page has search and listing-type filters", async ({ page }) => {
+  test("classifieds page has search and listing-type filters", async ({ page }) => {
     await page.goto("/listings?listing_type=free");
-    await expect(page.getByRole("heading", { name: "Browse listings" })).toBeVisible();
-    await expect(page.getByRole("searchbox").or(page.getByPlaceholder("Search listings"))).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Classifieds" })).toBeVisible();
+    await expect(page.getByRole("searchbox").or(page.getByPlaceholder("Search classifieds"))).toBeVisible();
     await expect(page.getByRole("link", { name: "Free", exact: true })).toHaveAttribute("aria-current", "page");
   });
 
