@@ -1,0 +1,940 @@
+"""Vendor marketplace: storefronts small businesses run themselves (their own CMS).
+
+- A member signs up a storefront; it waits for a moderator before it goes public.
+- Members (owner, staff) manage the storefront, products and ads, and answer inquiries.
+- Shoppers browse products across all active storefronts and send inquiries. Payment happens
+  between buyer and vendor for now; in-app checkout comes later (docs/VENDOR_MARKETPLACE.md).
+"""
+
+import logging
+import uuid
+from collections.abc import Iterable, Sequence
+from datetime import UTC, datetime, timedelta
+
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
+from sqlalchemy import Select, func, literal_column, or_, select
+from sqlalchemy.orm import Session
+
+from app.api.deps import (
+    get_current_profile,
+    get_optional_user,
+    get_storage,
+    require_staff,
+    require_storage,
+)
+from app.api.photos import read_photos, upload_photos
+from app.core.config import Settings, get_settings
+from app.core.security import AuthUser
+from app.db.session import get_db
+from app.models import Business, Category, Inquiry, Product, ProductImage, Profile, Vendor
+from app.models.enums import (
+    CategoryKind,
+    InquiryStatus,
+    ProductKind,
+    ProductStatus,
+    UserRole,
+    VendorRole,
+    VendorStatus,
+)
+from app.models.vendor import VendorMember
+from app.schemas.common import Page
+from app.schemas.vendor import (
+    InquiryCreate,
+    InquiryOut,
+    InquiryUpdate,
+    ProductCreate,
+    ProductImageOut,
+    ProductModeration,
+    ProductOut,
+    ProductUpdate,
+    VendorCreate,
+    VendorOut,
+    VendorReview,
+    VendorSummaryOut,
+    VendorUpdate,
+    slugify,
+)
+from app.services.storage import PhotoStorage
+
+log = logging.getLogger(__name__)
+
+vendors = APIRouter(prefix="/vendors", tags=["vendors"])
+products = APIRouter(prefix="/products", tags=["vendors"])
+inquiries = APIRouter(prefix="/inquiries", tags=["vendors"])
+routers = (vendors, products, inquiries)
+
+STAFF = (UserRole.MODERATOR, UserRole.ADMIN)
+MAX_VENDORS_PER_USER = 3
+MAX_PRODUCTS_PER_VENDOR = 1000
+MAX_INQUIRIES_PER_HOUR = 20
+# Statuses a vendor's members see in their dashboard (deleted products are gone for them).
+DASHBOARD_STATUSES = (
+    ProductStatus.DRAFT,
+    ProductStatus.ACTIVE,
+    ProductStatus.HIDDEN,
+    ProductStatus.SOLD_OUT,
+    ProductStatus.TAKEN_DOWN,
+)
+# What shoppers can open: sold-out items stay visible ("Sold out") so shared links still work.
+PUBLIC_PRODUCT_STATUSES = (ProductStatus.ACTIVE, ProductStatus.SOLD_OUT)
+
+
+# ---------------------------------------------------------------- helpers
+
+
+def _is_staff(profile: Profile | None) -> bool:
+    return profile is not None and profile.role in STAFF
+
+
+def _role(vendor: Vendor, profile: Profile | None) -> VendorRole | None:
+    if profile is None:
+        return None
+    return next((m.role for m in vendor.members if m.profile_id == profile.id), None)
+
+
+def _can_edit(vendor: Vendor, profile: Profile | None) -> bool:
+    return _role(vendor, profile) is not None or _is_staff(profile)
+
+
+def _viewer(db: Session, user: AuthUser | None) -> Profile | None:
+    return db.get(Profile, user.id) if user else None
+
+
+def _sign(storage: PhotoStorage | None, paths: Iterable[str | None]) -> dict[str, str]:
+    wanted = [p for p in paths if p]
+    return storage.signed_urls(wanted) if storage is not None and wanted else {}
+
+
+def _vendor_paths(vendor: Vendor) -> list[str | None]:
+    return [vendor.logo_path, vendor.banner_path]
+
+
+def _summary(vendor: Vendor, urls: dict[str, str]) -> VendorSummaryOut:
+    return VendorSummaryOut(
+        id=vendor.id,
+        slug=vendor.slug,
+        name=vendor.name,
+        name_te=vendor.name_te,
+        city=vendor.city,
+        is_verified=vendor.is_verified,
+        logo_url=urls.get(vendor.logo_path or ""),
+    )
+
+
+def _vendor_out(
+    db: Session,
+    vendor: Vendor,
+    viewer: Profile | None,
+    storage: PhotoStorage | None,
+) -> VendorOut:
+    urls = _sign(storage, _vendor_paths(vendor))
+    can_edit = _can_edit(vendor, viewer)
+    count_statuses = DASHBOARD_STATUSES if can_edit else PUBLIC_PRODUCT_STATUSES
+    product_count = db.scalar(
+        select(func.count())
+        .select_from(Product)
+        .where(Product.vendor_id == vendor.id, Product.status.in_(count_statuses))
+    )
+    out = VendorOut(
+        **_summary(vendor, urls).model_dump(),
+        status=vendor.status,
+        category=vendor.category,  # type: ignore[arg-type]
+        tagline=vendor.tagline,
+        about_en=vendor.about_en,
+        about_te=vendor.about_te,
+        phone=vendor.phone,
+        whatsapp=vendor.whatsapp,
+        email=vendor.email,
+        website=vendor.website,
+        instagram=vendor.instagram,
+        facebook=vendor.facebook,
+        zip_code=vendor.zip_code,
+        service_area=vendor.service_area,
+        offers_pickup=vendor.offers_pickup,
+        offers_delivery=vendor.offers_delivery,
+        offers_shipping=vendor.offers_shipping,
+        policies=vendor.policies,
+        business_id=vendor.business_id,
+        banner_url=urls.get(vendor.banner_path or ""),
+        product_count=product_count or 0,
+        created_at=vendor.created_at,
+    )
+    if can_edit:
+        out.can_edit = True
+        out.my_role = _role(vendor, viewer)
+        out.review_note = vendor.review_note
+        out.new_inquiries = (
+            db.scalar(
+                select(func.count())
+                .select_from(Inquiry)
+                .where(Inquiry.vendor_id == vendor.id, Inquiry.status == InquiryStatus.NEW)
+            )
+            or 0
+        )
+    return out
+
+
+def render_products(
+    products_: Sequence[Product], storage: PhotoStorage | None, *, private: bool = False
+) -> list[ProductOut]:
+    """API objects for products, signing every photo URL in one storage call."""
+    paths: list[str | None] = []
+    for p in products_:
+        paths += [img.storage_path for img in p.images]
+        paths.append(p.vendor.logo_path)
+    urls = _sign(storage, paths)
+    out = []
+    for p in products_:
+        item = ProductOut(
+            id=p.id,
+            kind=p.kind,
+            status=p.status,
+            sale_mode=p.sale_mode,
+            title_en=p.title_en,
+            title_te=p.title_te,
+            description_en=p.description_en,
+            description_te=p.description_te,
+            price_cents=p.price_cents,
+            compare_at_cents=p.compare_at_cents,
+            currency=p.currency,
+            price_unit=p.price_unit,
+            min_order_qty=p.min_order_qty,
+            stock_qty=p.stock_qty,
+            is_vegetarian=p.is_vegetarian,
+            position=p.position,
+            category=p.category,  # type: ignore[arg-type]
+            vendor=_summary(p.vendor, urls),
+            images=[
+                ProductImageOut(
+                    id=img.id, url=urls[img.storage_path], width=img.width, height=img.height
+                )
+                for img in p.images
+                if img.storage_path in urls
+            ],
+            review_note=p.review_note if private else None,
+            created_at=p.created_at,
+            updated_at=p.updated_at,
+        )
+        out.append(item)
+    return out
+
+
+def _inquiry_out(inquiry: Inquiry, urls: dict[str, str], *, for_vendor: bool) -> InquiryOut:
+    product = inquiry.product
+    return InquiryOut(
+        id=inquiry.id,
+        kind=inquiry.kind,
+        status=inquiry.status,
+        message=inquiry.message,
+        quantity=inquiry.quantity,
+        event_date=inquiry.event_date,
+        guest_count=inquiry.guest_count,
+        budget_cents=inquiry.budget_cents,
+        contact_name=inquiry.contact_name,
+        contact_phone=inquiry.contact_phone,
+        contact_email=inquiry.contact_email,
+        vendor_note=inquiry.vendor_note if for_vendor else None,
+        product=(
+            {"id": product.id, "title_en": product.title_en, "title_te": product.title_te}
+            if product
+            else None
+        ),  # type: ignore[arg-type]
+        vendor=_summary(inquiry.vendor, urls),
+        created_at=inquiry.created_at,
+    )
+
+
+def _get_vendor(db: Session, vendor_id: uuid.UUID) -> Vendor:
+    vendor = db.get(Vendor, vendor_id)
+    if vendor is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Shop not found")
+    return vendor
+
+
+def _get_editable_vendor(db: Session, vendor_id: uuid.UUID, profile: Profile) -> Vendor:
+    vendor = _get_vendor(db, vendor_id)
+    if not _can_edit(vendor, profile):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "You don't manage this shop")
+    if vendor.status == VendorStatus.SUSPENDED and not _is_staff(profile):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "This shop is suspended")
+    return vendor
+
+
+def _get_product(db: Session, product_id: uuid.UUID) -> Product:
+    product = db.get(Product, product_id)
+    if product is None or product.status == ProductStatus.REMOVED:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Item not found")
+    return product
+
+
+def _get_editable_product(db: Session, product_id: uuid.UUID, profile: Profile) -> Product:
+    product = _get_product(db, product_id)
+    _get_editable_vendor(db, product.vendor_id, profile)
+    return product
+
+
+def _validate_shop_category(db: Session, category_id: int | None) -> None:
+    if category_id is None:
+        return
+    category = db.get(Category, category_id)
+    if category is None or category.kind != CategoryKind.SHOP:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Unknown shop category")
+
+
+def _slug_taken(db: Session, slug: str, exclude: uuid.UUID | None = None) -> bool:
+    stmt = select(Vendor.id).where(Vendor.slug == slug)
+    if exclude is not None:
+        stmt = stmt.where(Vendor.id != exclude)
+    return db.scalar(stmt) is not None
+
+
+def _free_slug(db: Session, name: str) -> str:
+    base = slugify(name)
+    if len(base) < 3:
+        base = f"{base}-shop".strip("-")
+    slug, n = base, 2
+    while _slug_taken(db, slug):
+        slug = f"{base[:56]}-{n}"
+        n += 1
+    return slug
+
+
+def _like(term: str) -> str:
+    escaped = term.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return f"%{escaped}%"
+
+
+def _check_contact(vendor: Vendor) -> None:
+    if not (vendor.phone or vendor.whatsapp or vendor.email):
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "Add a phone, WhatsApp or email so buyers can reach you",
+        )
+
+
+# ---------------------------------------------------------------- storefronts
+
+
+@vendors.get("", response_model=Page[VendorSummaryOut])
+def list_vendors(
+    db: Session = Depends(get_db),
+    storage: PhotoStorage | None = Depends(get_storage),
+    q: str | None = Query(default=None, max_length=100),
+    category: str | None = Query(default=None, description="Shop category slug"),
+    city: str | None = Query(default=None, max_length=80),
+    limit: int = Query(default=24, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+) -> Page[VendorSummaryOut]:
+    stmt = select(Vendor).where(Vendor.status == VendorStatus.ACTIVE)
+    if category:
+        stmt = stmt.join(Category, Vendor.category_id == Category.id).where(
+            Category.slug == category
+        )
+    if city and city.strip():
+        pattern = _like(city)
+        stmt = stmt.where(
+            or_(
+                Vendor.city.ilike(pattern, escape="\\"),
+                Vendor.service_area.ilike(pattern, escape="\\"),
+            )
+        )
+    if q and q.strip():
+        tsquery = func.websearch_to_tsquery(literal_column("'english'::regconfig"), q)
+        pattern = _like(q)
+        stmt = stmt.where(
+            or_(
+                Vendor.search_vector.op("@@")(tsquery),
+                Vendor.name.ilike(pattern, escape="\\"),
+                Vendor.name_te.ilike(pattern, escape="\\"),
+            )
+        )
+    total = db.scalar(select(func.count()).select_from(stmt.order_by(None).subquery())) or 0
+    stmt = stmt.order_by(Vendor.is_verified.desc(), func.lower(Vendor.name))
+    rows = db.scalars(stmt.limit(limit).offset(offset)).unique().all()
+    urls = _sign(storage, [v.logo_path for v in rows])
+    return Page(items=[_summary(v, urls) for v in rows], total=total, limit=limit, offset=offset)
+
+
+@vendors.get("/mine", response_model=list[VendorOut])
+def my_vendors(
+    db: Session = Depends(get_db),
+    profile: Profile = Depends(get_current_profile),
+    storage: PhotoStorage | None = Depends(get_storage),
+) -> list[VendorOut]:
+    rows = db.scalars(
+        select(Vendor)
+        .join(VendorMember, VendorMember.vendor_id == Vendor.id)
+        .where(VendorMember.profile_id == profile.id)
+        .order_by(Vendor.created_at)
+    ).unique()
+    return [_vendor_out(db, v, profile, storage) for v in rows]
+
+
+@vendors.get("/review-queue", response_model=list[VendorOut])
+def vendor_review_queue(
+    db: Session = Depends(get_db),
+    profile: Profile = Depends(require_staff),
+    storage: PhotoStorage | None = Depends(get_storage),
+) -> list[VendorOut]:
+    rows = db.scalars(
+        select(Vendor)
+        .where(Vendor.status == VendorStatus.PENDING_REVIEW)
+        .order_by(Vendor.created_at)
+    ).unique()
+    return [_vendor_out(db, v, profile, storage) for v in rows]
+
+
+@vendors.get("/{slug}", response_model=VendorOut)
+def get_vendor(
+    slug: str,
+    db: Session = Depends(get_db),
+    user: AuthUser | None = Depends(get_optional_user),
+    storage: PhotoStorage | None = Depends(get_storage),
+) -> VendorOut:
+    vendor = db.scalars(select(Vendor).where(Vendor.slug == slug.lower())).first()
+    viewer = _viewer(db, user)
+    if vendor is None or (vendor.status != VendorStatus.ACTIVE and not _can_edit(vendor, viewer)):
+        # Shops waiting for review (or rejected / suspended) are visible to members and staff.
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Shop not found")
+    return _vendor_out(db, vendor, viewer, storage)
+
+
+@vendors.post("", response_model=VendorOut, status_code=status.HTTP_201_CREATED)
+def create_vendor(
+    payload: VendorCreate,
+    db: Session = Depends(get_db),
+    profile: Profile = Depends(get_current_profile),
+    storage: PhotoStorage | None = Depends(get_storage),
+) -> VendorOut:
+    _validate_shop_category(db, payload.category_id)
+    owned = db.scalar(
+        select(func.count())
+        .select_from(VendorMember)
+        .where(VendorMember.profile_id == profile.id, VendorMember.role == VendorRole.OWNER)
+    )
+    if (owned or 0) >= MAX_VENDORS_PER_USER and not _is_staff(profile):
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS, "You already have the most shops one account can run"
+        )
+    if payload.business_id is not None:
+        business = db.get(Business, payload.business_id)
+        if business is None or (business.submitted_by_id != profile.id and not _is_staff(profile)):
+            # Claiming someone else's directory entry needs a moderator (claim flow, later).
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "You can't link this directory entry")
+        if db.scalar(select(Vendor.id).where(Vendor.business_id == business.id)):
+            raise HTTPException(status.HTTP_409_CONFLICT, "This business already has a shop")
+    if payload.slug and _slug_taken(db, payload.slug):
+        raise HTTPException(status.HTTP_409_CONFLICT, "That shop address is taken")
+
+    data = payload.model_dump(exclude={"slug"}, exclude_none=True)
+    vendor = Vendor(**data, slug=payload.slug or _free_slug(db, payload.name))
+    vendor.members.append(VendorMember(profile_id=profile.id, role=VendorRole.OWNER))
+    if _is_staff(profile):
+        vendor.status = VendorStatus.ACTIVE
+        vendor.reviewed_at = datetime.now(UTC)
+    db.add(vendor)
+    db.commit()
+    db.refresh(vendor)
+    log.info("vendor.created id=%s slug=%s", vendor.id, vendor.slug)
+    return _vendor_out(db, vendor, profile, storage)
+
+
+@vendors.patch("/{vendor_id}", response_model=VendorOut)
+def update_vendor(
+    vendor_id: uuid.UUID,
+    payload: VendorUpdate,
+    db: Session = Depends(get_db),
+    profile: Profile = Depends(get_current_profile),
+    storage: PhotoStorage | None = Depends(get_storage),
+) -> VendorOut:
+    vendor = _get_editable_vendor(db, vendor_id, profile)
+    changes = payload.model_dump(exclude_unset=True)
+    if "name" in changes and not changes["name"]:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "A shop name is required")
+    if "category_id" in changes:
+        if changes["category_id"] is None:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Pick a shop category")
+        _validate_shop_category(db, changes["category_id"])
+    if "slug" in changes:
+        if not changes["slug"]:
+            changes.pop("slug")
+        elif _slug_taken(db, changes["slug"], exclude=vendor.id):
+            raise HTTPException(status.HTTP_409_CONFLICT, "That shop address is taken")
+    for flag in ("offers_pickup", "offers_delivery", "offers_shipping"):
+        if flag in changes and changes[flag] is None:
+            changes.pop(flag)
+    for key, value in changes.items():
+        setattr(vendor, key, value)
+    _check_contact(vendor)
+    if vendor.status == VendorStatus.REJECTED and not _is_staff(profile):
+        vendor.status = VendorStatus.PENDING_REVIEW  # edited after rejection: resubmit
+    db.commit()
+    db.refresh(vendor)
+    return _vendor_out(db, vendor, profile, storage)
+
+
+@vendors.post("/{vendor_id}/review", response_model=VendorOut)
+def review_vendor(
+    vendor_id: uuid.UUID,
+    payload: VendorReview,
+    db: Session = Depends(get_db),
+    profile: Profile = Depends(require_staff),
+    storage: PhotoStorage | None = Depends(get_storage),
+) -> VendorOut:
+    vendor = _get_vendor(db, vendor_id)
+    if payload.action == "approve":
+        vendor.status = VendorStatus.ACTIVE
+        vendor.review_note = None
+    elif payload.action == "reject":
+        vendor.status = VendorStatus.REJECTED
+        vendor.review_note = payload.note
+    else:
+        vendor.status = VendorStatus.SUSPENDED
+        vendor.review_note = payload.note
+    if payload.is_verified is not None:
+        vendor.is_verified = payload.is_verified
+    vendor.reviewed_at = datetime.now(UTC)
+    db.commit()
+    db.refresh(vendor)
+    log.info("vendor.review id=%s action=%s by=%s", vendor.id, payload.action, profile.id)
+    return _vendor_out(db, vendor, profile, storage)
+
+
+def _replace_vendor_photo(
+    db: Session,
+    vendor: Vendor,
+    photo: UploadFile,
+    settings: Settings,
+    storage: PhotoStorage,
+    field: str,
+) -> None:
+    processed = read_photos([photo], settings, max_count=1)
+    [(_, path, _)] = upload_photos(
+        storage, f"vendors/{vendor.id}/{field.removesuffix('_path')}", processed
+    )
+    old = getattr(vendor, field)
+    setattr(vendor, field, path)
+    try:
+        db.commit()
+    except Exception:
+        db.rollback()
+        storage.delete([path])
+        raise
+    if old:
+        storage.delete([old])
+
+
+@vendors.post("/{vendor_id}/logo", response_model=VendorOut)
+def upload_logo(
+    vendor_id: uuid.UUID,
+    photo: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+    profile: Profile = Depends(get_current_profile),
+    storage: PhotoStorage = Depends(require_storage),
+) -> VendorOut:
+    vendor = _get_editable_vendor(db, vendor_id, profile)
+    _replace_vendor_photo(db, vendor, photo, settings, storage, "logo_path")
+    db.refresh(vendor)
+    return _vendor_out(db, vendor, profile, storage)
+
+
+@vendors.post("/{vendor_id}/banner", response_model=VendorOut)
+def upload_banner(
+    vendor_id: uuid.UUID,
+    photo: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+    profile: Profile = Depends(get_current_profile),
+    storage: PhotoStorage = Depends(require_storage),
+) -> VendorOut:
+    vendor = _get_editable_vendor(db, vendor_id, profile)
+    _replace_vendor_photo(db, vendor, photo, settings, storage, "banner_path")
+    db.refresh(vendor)
+    return _vendor_out(db, vendor, profile, storage)
+
+
+# ---------------------------------------------------------------- products (vendor side)
+
+
+@vendors.get("/{vendor_id}/products", response_model=list[ProductOut])
+def vendor_products(
+    vendor_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    profile: Profile = Depends(get_current_profile),
+    storage: PhotoStorage | None = Depends(get_storage),
+) -> list[ProductOut]:
+    """Everything in the shop, drafts and hidden items included (for the dashboard)."""
+    vendor = _get_editable_vendor(db, vendor_id, profile)
+    rows = db.scalars(
+        select(Product)
+        .where(Product.vendor_id == vendor.id, Product.status.in_(DASHBOARD_STATUSES))
+        .order_by(Product.position, Product.created_at.desc())
+    ).unique()
+    return render_products(list(rows), storage, private=True)
+
+
+def _check_publishable(product: Product) -> None:
+    if not (product.title_en or product.title_te):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "A title is required")
+    if (
+        product.compare_at_cents is not None
+        and product.price_cents is not None
+        and product.compare_at_cents <= product.price_cents
+    ):
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "The 'was' price must be higher than the price",
+        )
+
+
+@vendors.post(
+    "/{vendor_id}/products", response_model=ProductOut, status_code=status.HTTP_201_CREATED
+)
+def create_product(
+    vendor_id: uuid.UUID,
+    payload: ProductCreate,
+    db: Session = Depends(get_db),
+    profile: Profile = Depends(get_current_profile),
+    storage: PhotoStorage | None = Depends(get_storage),
+) -> ProductOut:
+    vendor = _get_editable_vendor(db, vendor_id, profile)
+    _validate_shop_category(db, payload.category_id)
+    count = db.scalar(
+        select(func.count())
+        .select_from(Product)
+        .where(Product.vendor_id == vendor.id, Product.status != ProductStatus.REMOVED)
+    )
+    if (count or 0) >= MAX_PRODUCTS_PER_VENDOR:
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "This shop has too many items")
+    data = payload.model_dump(exclude_none=True, exclude={"status"})
+    product = Product(
+        **data,
+        vendor_id=vendor.id,
+        status=ProductStatus(payload.status),
+    )
+    if product.category_id is None:
+        product.category_id = vendor.category_id
+    _check_publishable(product)
+    db.add(product)
+    db.commit()
+    db.refresh(product)
+    return render_products([product], storage, private=True)[0]
+
+
+# ---------------------------------------------------------------- inquiries (vendor side)
+
+
+@vendors.get("/{vendor_id}/inquiries", response_model=list[InquiryOut])
+def vendor_inquiries(
+    vendor_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    profile: Profile = Depends(get_current_profile),
+    storage: PhotoStorage | None = Depends(get_storage),
+    status_: InquiryStatus | None = Query(default=None, alias="status"),
+    limit: int = Query(default=100, ge=1, le=200),
+) -> list[InquiryOut]:
+    vendor = _get_editable_vendor(db, vendor_id, profile)
+    stmt = select(Inquiry).where(Inquiry.vendor_id == vendor.id)
+    if status_ is not None:
+        stmt = stmt.where(Inquiry.status == status_)
+    rows = db.scalars(stmt.order_by(Inquiry.created_at.desc()).limit(limit)).unique().all()
+    urls = _sign(storage, _vendor_paths(vendor))
+    return [_inquiry_out(i, urls, for_vendor=True) for i in rows]
+
+
+@vendors.post(
+    "/{vendor_id}/inquiries", response_model=InquiryOut, status_code=status.HTTP_201_CREATED
+)
+def send_inquiry(
+    vendor_id: uuid.UUID,
+    payload: InquiryCreate,
+    db: Session = Depends(get_db),
+    profile: Profile = Depends(get_current_profile),
+    storage: PhotoStorage | None = Depends(get_storage),
+) -> InquiryOut:
+    vendor = _get_vendor(db, vendor_id)
+    if vendor.status != VendorStatus.ACTIVE:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Shop not found")
+    if payload.product_id is not None:
+        product = db.get(Product, payload.product_id)
+        if (
+            product is None
+            or product.vendor_id != vendor.id
+            or product.status not in PUBLIC_PRODUCT_STATUSES
+        ):
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Item not found")
+    since = datetime.now(UTC) - timedelta(hours=1)
+    recent = db.scalar(
+        select(func.count())
+        .select_from(Inquiry)
+        .where(Inquiry.buyer_id == profile.id, Inquiry.created_at >= since)
+    )
+    if (recent or 0) >= MAX_INQUIRIES_PER_HOUR:
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS, "You've sent a lot of messages. Try again later."
+        )
+    data = payload.model_dump()
+    # Default the reply-to details to the buyer's profile.
+    data["contact_name"] = data["contact_name"] or profile.display_name
+    data["contact_phone"] = data["contact_phone"] or profile.phone
+    data["contact_email"] = data["contact_email"] or profile.email
+    inquiry = Inquiry(**data, vendor_id=vendor.id, buyer_id=profile.id)
+    db.add(inquiry)
+    db.commit()
+    db.refresh(inquiry)
+    log.info("inquiry.created vendor=%s kind=%s", vendor.id, inquiry.kind)
+    return _inquiry_out(inquiry, _sign(storage, _vendor_paths(vendor)), for_vendor=False)
+
+
+# ---------------------------------------------------------------- products (public + edit)
+
+
+def _product_query() -> Select[tuple[Product]]:
+    return (
+        select(Product)
+        .join(Vendor, Product.vendor_id == Vendor.id)
+        .where(Product.status == ProductStatus.ACTIVE, Vendor.status == VendorStatus.ACTIVE)
+    )
+
+
+@products.get("", response_model=Page[ProductOut])
+def search_products(
+    db: Session = Depends(get_db),
+    storage: PhotoStorage | None = Depends(get_storage),
+    q: str | None = Query(default=None, max_length=100),
+    category: str | None = Query(default=None, description="Shop category slug"),
+    vendor: str | None = Query(default=None, description="Shop slug"),
+    kind: ProductKind | None = None,
+    city: str | None = Query(default=None, max_length=80),
+    min_price: int | None = Query(default=None, ge=0, description="Cents"),
+    max_price: int | None = Query(default=None, ge=0, description="Cents"),
+    sort: str = Query(default="newest", pattern="^(newest|price_asc|price_desc|relevance|shop)$"),
+    limit: int = Query(default=24, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+) -> Page[ProductOut]:
+    stmt = _product_query()
+    if category:
+        stmt = stmt.join(Category, Product.category_id == Category.id).where(
+            Category.slug == category
+        )
+    if vendor:
+        stmt = stmt.where(Vendor.slug == vendor.lower())
+    if kind:
+        stmt = stmt.where(Product.kind == kind)
+    if city and city.strip():
+        pattern = _like(city)
+        stmt = stmt.where(
+            or_(
+                Vendor.city.ilike(pattern, escape="\\"),
+                Vendor.service_area.ilike(pattern, escape="\\"),
+            )
+        )
+    if min_price is not None:
+        stmt = stmt.where(Product.price_cents >= min_price)
+    if max_price is not None:
+        stmt = stmt.where(Product.price_cents <= max_price)
+    tsquery = None
+    if q and q.strip():
+        tsquery = func.websearch_to_tsquery(literal_column("'english'::regconfig"), q)
+        pattern = _like(q)
+        stmt = stmt.where(
+            or_(
+                Product.search_vector.op("@@")(tsquery),
+                Product.title_en.ilike(pattern, escape="\\"),
+                Product.title_te.ilike(pattern, escape="\\"),
+                Vendor.name.ilike(pattern, escape="\\"),
+            )
+        )
+    total = db.scalar(select(func.count()).select_from(stmt.order_by(None).subquery())) or 0
+    if sort == "price_asc":
+        stmt = stmt.order_by(Product.price_cents.asc().nulls_last())
+    elif sort == "price_desc":
+        stmt = stmt.order_by(Product.price_cents.desc().nulls_last())
+    elif sort == "relevance" and tsquery is not None:
+        stmt = stmt.order_by(func.ts_rank(Product.search_vector, tsquery).desc())
+    elif sort == "shop":  # the vendor's own order, for a storefront page
+        stmt = stmt.order_by(Product.position)
+    stmt = stmt.order_by(Product.created_at.desc())
+    rows = db.scalars(stmt.limit(limit).offset(offset)).unique().all()
+    return Page(items=render_products(rows, storage), total=total, limit=limit, offset=offset)
+
+
+@products.get("/{product_id}", response_model=ProductOut)
+def get_product(
+    product_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    user: AuthUser | None = Depends(get_optional_user),
+    storage: PhotoStorage | None = Depends(get_storage),
+) -> ProductOut:
+    product = _get_product(db, product_id)
+    viewer = _viewer(db, user)
+    can_edit = _can_edit(product.vendor, viewer)
+    public = (
+        product.status in PUBLIC_PRODUCT_STATUSES and product.vendor.status == VendorStatus.ACTIVE
+    )
+    if not (public or can_edit):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Item not found")
+    return render_products([product], storage, private=can_edit)[0]
+
+
+@products.patch("/{product_id}", response_model=ProductOut)
+def update_product(
+    product_id: uuid.UUID,
+    payload: ProductUpdate,
+    db: Session = Depends(get_db),
+    profile: Profile = Depends(get_current_profile),
+    storage: PhotoStorage | None = Depends(get_storage),
+) -> ProductOut:
+    product = _get_editable_product(db, product_id, profile)
+    if product.status == ProductStatus.TAKEN_DOWN and not _is_staff(profile):
+        raise HTTPException(status.HTTP_409_CONFLICT, "A moderator took this item down")
+    changes = payload.model_dump(exclude_unset=True)
+    if "category_id" in changes:
+        _validate_shop_category(db, changes["category_id"])
+    for key in ("kind", "sale_mode", "status", "position"):
+        if key in changes and changes[key] is None:
+            changes.pop(key)
+    for key, value in changes.items():
+        setattr(product, key, value)
+    _check_publishable(product)
+    db.commit()
+    db.refresh(product)
+    return render_products([product], storage, private=True)[0]
+
+
+@products.delete("/{product_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_product(
+    product_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    profile: Profile = Depends(get_current_profile),
+) -> None:
+    product = _get_editable_product(db, product_id, profile)
+    product.status = ProductStatus.REMOVED  # soft delete: inquiries keep their link
+    db.commit()
+
+
+@products.post("/{product_id}/moderate", response_model=ProductOut)
+def moderate_product(
+    product_id: uuid.UUID,
+    payload: ProductModeration,
+    db: Session = Depends(get_db),
+    profile: Profile = Depends(require_staff),
+    storage: PhotoStorage | None = Depends(get_storage),
+) -> ProductOut:
+    product = _get_product(db, product_id)
+    if payload.action == "take_down":
+        product.status = ProductStatus.TAKEN_DOWN
+        product.review_note = payload.note
+    else:
+        product.status = ProductStatus.HIDDEN  # the vendor decides when to show it again
+        product.review_note = None
+    db.commit()
+    db.refresh(product)
+    log.info("product.moderate id=%s action=%s by=%s", product.id, payload.action, profile.id)
+    return render_products([product], storage, private=True)[0]
+
+
+@products.post(
+    "/{product_id}/images", response_model=ProductOut, status_code=status.HTTP_201_CREATED
+)
+def add_product_images(
+    product_id: uuid.UUID,
+    photos: list[UploadFile] = File(...),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+    profile: Profile = Depends(get_current_profile),
+    storage: PhotoStorage = Depends(require_storage),
+) -> ProductOut:
+    product = _get_editable_product(db, product_id, profile)
+    existing = len(product.images)
+    processed = read_photos(
+        photos, settings, max_count=max(settings.max_photos_per_listing - existing, 0)
+    )
+    start = max((img.position for img in product.images), default=-1) + 1
+    uploaded = upload_photos(storage, f"vendors/{product.vendor_id}/{product.id}", processed)
+    rows = [
+        ProductImage(
+            id=image_id,
+            product_id=product.id,
+            storage_path=path,
+            content_type=photo.content_type,
+            width=photo.width,
+            height=photo.height,
+            size_bytes=photo.size_bytes,
+            position=start + i,
+        )
+        for i, (image_id, path, photo) in enumerate(uploaded)
+    ]
+    db.add_all(rows)
+    try:
+        db.commit()
+    except Exception:
+        db.rollback()
+        storage.delete([r.storage_path for r in rows])
+        raise
+    db.expire_all()
+    return render_products([_get_product(db, product.id)], storage, private=True)[0]
+
+
+@products.delete("/{product_id}/images/{image_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_product_image(
+    product_id: uuid.UUID,
+    image_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    profile: Profile = Depends(get_current_profile),
+    storage: PhotoStorage = Depends(require_storage),
+) -> None:
+    product = _get_editable_product(db, product_id, profile)
+    image = db.get(ProductImage, image_id)
+    if image is None or image.product_id != product.id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Photo not found")
+    path = image.storage_path
+    db.delete(image)
+    db.commit()
+    storage.delete([path])
+
+
+# ---------------------------------------------------------------- inquiries (buyer + vendor)
+
+
+@inquiries.get("/mine", response_model=list[InquiryOut])
+def my_inquiries(
+    db: Session = Depends(get_db),
+    profile: Profile = Depends(get_current_profile),
+    storage: PhotoStorage | None = Depends(get_storage),
+) -> list[InquiryOut]:
+    rows = (
+        db.scalars(
+            select(Inquiry)
+            .where(Inquiry.buyer_id == profile.id)
+            .order_by(Inquiry.created_at.desc())
+            .limit(100)
+        )
+        .unique()
+        .all()
+    )
+    urls = _sign(storage, [i.vendor.logo_path for i in rows])
+    return [_inquiry_out(i, urls, for_vendor=False) for i in rows]
+
+
+@inquiries.patch("/{inquiry_id}", response_model=InquiryOut)
+def update_inquiry(
+    inquiry_id: uuid.UUID,
+    payload: InquiryUpdate,
+    db: Session = Depends(get_db),
+    profile: Profile = Depends(get_current_profile),
+    storage: PhotoStorage | None = Depends(get_storage),
+) -> InquiryOut:
+    inquiry = db.get(Inquiry, inquiry_id)
+    if inquiry is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Inquiry not found")
+    vendor = _get_editable_vendor(db, inquiry.vendor_id, profile)
+    changes = payload.model_dump(exclude_unset=True)
+    if changes.get("status") is not None:
+        inquiry.status = changes["status"]
+    if "vendor_note" in changes:
+        inquiry.vendor_note = (changes["vendor_note"] or "").strip() or None
+    db.commit()
+    db.refresh(inquiry)
+    return _inquiry_out(inquiry, _sign(storage, _vendor_paths(vendor)), for_vendor=True)

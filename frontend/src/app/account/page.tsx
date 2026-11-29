@@ -54,6 +54,14 @@ export default async function AccountPage() {
           </p>
         )}
         {profile && <ContactDetails profile={profile} t={t.account} countryLabel={t.auth.country} />}
+        <Link href="/vendor" className="mt-6 block text-sm font-semibold text-brand-700 hover:underline">
+          🏪 {t.vendor.title}
+        </Link>
+        {(profile?.role === "admin" || profile?.role === "moderator") && (
+          <Link href="/admin/vendors" className="mt-2 block text-sm font-semibold text-accent-600 hover:underline">
+            🏪 {t.vendorReview.title}
+          </Link>
+        )}
         {profile?.role === "admin" && (
           <Link href="/admin/users" className="mt-6 inline-block text-sm font-semibold text-accent-600 hover:underline">
             👥 {t.account.manageUsers}

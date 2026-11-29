@@ -77,3 +77,22 @@ def store_photos(
             status.HTTP_502_BAD_GATEWAY, "storage_error", "Couldn't save your photos. Try again."
         ) from exc
     return rows
+
+
+def upload_photos(
+    storage: PhotoStorage, prefix: str, photos: list[ProcessedImage]
+) -> list[tuple[uuid.UUID, str, ProcessedImage]]:
+    """Upload photos under `prefix/` and return (image_id, path, photo). All-or-nothing."""
+    uploaded: list[tuple[uuid.UUID, str, ProcessedImage]] = []
+    try:
+        for photo in photos:
+            image_id = uuid.uuid4()
+            path = f"{prefix}/{image_id}.jpg"
+            storage.upload(path, photo.data, photo.content_type)
+            uploaded.append((image_id, path, photo))
+    except StorageError as exc:
+        storage.delete([path for _, path, _ in uploaded])
+        raise _error(
+            status.HTTP_502_BAD_GATEWAY, "storage_error", "Couldn't save your photos. Try again."
+        ) from exc
+    return uploaded

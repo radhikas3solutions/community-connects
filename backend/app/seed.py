@@ -10,9 +10,28 @@ from app.db.session import get_sessionmaker
 from app.models import Category
 from app.models.enums import CategoryKind
 
-M, B, C = CategoryKind.MARKETPLACE, CategoryKind.BUSINESS, CategoryKind.COMMUNITY
+M, B, C, S = (
+    CategoryKind.MARKETPLACE,
+    CategoryKind.BUSINESS,
+    CategoryKind.COMMUNITY,
+    CategoryKind.SHOP,
+)
 
 # (slug, kind, name_en, name_te, icon, community_specific)
+SHOP_CATEGORIES: list[tuple[str, CategoryKind, str, str, str, bool]] = [
+    ("shop-clothing", S, "Clothing & Sarees", "దుస్తులు & చీరలు", "🥻", True),
+    ("shop-jewelry", S, "Jewelry", "ఆభరణాలు", "💍", True),
+    ("shop-decor", S, "Home & Festival Decor", "ఇల్లు & పండుగ అలంకరణ", "🪔", True),
+    ("shop-books", S, "Books", "పుస్తకాలు", "📚", False),
+    ("shop-restaurants", S, "Restaurants", "రెస్టారెంట్లు", "🍽️", False),
+    ("shop-caterers", S, "Caterers", "క్యాటరర్లు", "🥘", True),
+    ("shop-sweets", S, "Sweets, Snacks & Pickles", "స్వీట్లు, స్నాక్స్ & పచ్చళ్ళు", "🍬", True),
+    ("shop-pooja", S, "Pooja Items", "పూజా సామగ్రి", "🕉️", True),
+    ("shop-gifts", S, "Gifts & Return Gifts", "బహుమతులు & రిటర్న్ గిఫ్ట్‌లు", "🎁", True),
+    ("shop-beauty", S, "Beauty & Mehndi", "బ్యూటీ & మెహందీ", "💅", True),
+    ("shop-other", S, "Other Shops", "ఇతర దుకాణాలు", "🛍️", False),
+]
+
 CATEGORIES: list[tuple[str, CategoryKind, str, str, str, bool]] = [
     # --- Marketplace: general ---
     ("electronics", M, "Electronics", "ఎలక్ట్రానిక్స్", "📱", False),
@@ -52,6 +71,8 @@ CATEGORIES: list[tuple[str, CategoryKind, str, str, str, bool]] = [
     ("jobs", C, "Jobs", "ఉద్యోగాలు", "💼", False),
     ("movies", C, "Telugu & Indian Movies", "తెలుగు & భారతీయ సినిమాలు", "🎬", True),
     ("events", C, "Events", "కార్యక్రమాలు", "📅", False),
+    # --- Shop: vendor storefronts (also inserted by migration 0006) ---
+    *SHOP_CATEGORIES,
 ]
 
 

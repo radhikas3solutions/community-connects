@@ -63,3 +63,22 @@ test.describe("UI foundation", () => {
     await expect(page.getByText("Page not found")).toBeVisible();
   });
 });
+
+test.describe("Vendor marketplace", () => {
+  test("shop page renders search and the sell call to action", async ({ page }) => {
+    await page.goto("/shop");
+    await expect(page.getByRole("heading", { level: 1, name: "Shop local" })).toBeVisible();
+    await expect(page.getByPlaceholder("Search products and shops")).toBeVisible();
+    await expect(page.getByRole("link", { name: /Open your shop/ }).first()).toHaveAttribute("href", "/vendor");
+  });
+
+  test("vendor dashboard requires sign-in", async ({ page }) => {
+    await page.goto("/vendor");
+    await expect(page).toHaveURL(/\/login\?next=%2Fvendor|\/login\?next=\/vendor/);
+  });
+
+  test("malformed shop addresses are a 404", async ({ page }) => {
+    const res = await page.goto("/shop/Not_A_Shop!");
+    expect(res?.status()).toBe(404);
+  });
+});

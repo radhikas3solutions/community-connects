@@ -1,7 +1,19 @@
 import "server-only";
 
 import { SERVER_API_URL } from "@/lib/env";
-import type { AdminProfile, Business, Category, CategoryKind, Listing, Page, Profile } from "@/lib/types";
+import type {
+  AdminProfile,
+  Business,
+  Category,
+  CategoryKind,
+  Inquiry,
+  Listing,
+  Page,
+  Product,
+  Profile,
+  Vendor,
+  VendorSummary,
+} from "@/lib/types";
 
 export class ApiError extends Error {
   constructor(
@@ -109,3 +121,49 @@ export const getAdminUsers = (token: string, q?: string) =>
     cache: "no-store",
   });
 export const getReviewQueue = (token: string) => apiFetch<Business[]>("/api/v1/businesses/review-queue", { token });
+
+// ---------------------------------------------------------------- vendor marketplace
+
+const query = (params: Record<string, string | undefined>) =>
+  new URLSearchParams(Object.entries(params).filter((e): e is [string, string] => Boolean(e[1])));
+
+const emptyPage = <T,>() => ({ items: [] as T[], total: 0, limit: 24, offset: 0 }) as Page<T>;
+
+export const searchProducts = (params: Record<string, string | undefined>) =>
+  safe(apiFetch<Page<Product>>(`/api/v1/products?${query(params)}`, { revalidate: 30 }), emptyPage<Product>());
+
+export const searchVendors = (params: Record<string, string | undefined>) =>
+  safe(apiFetch<Page<VendorSummary>>(`/api/v1/vendors?${query(params)}`, { revalidate: 60 }), emptyPage<VendorSummary>());
+
+const SLUG = /^[a-z0-9-]{3,64}$/;
+const UUID = /^[0-9a-f-]{36}$/i;
+
+/** A storefront by its address; `null` when missing or not visible. Throws when the API is down. */
+export async function getVendor(slug: string, token?: string): Promise<Vendor | null> {
+  if (!SLUG.test(slug)) return null;
+  try {
+    return await apiFetch<Vendor>(`/api/v1/vendors/${slug}`, { token, cache: "no-store" });
+  } catch (err) {
+    if (err instanceof ApiError && (err.status === 404 || err.status === 422)) return null;
+    throw err;
+  }
+}
+
+export async function getProduct(id: string, token?: string): Promise<Product | null> {
+  if (!UUID.test(id)) return null;
+  try {
+    return await apiFetch<Product>(`/api/v1/products/${id}`, { token, cache: "no-store" });
+  } catch (err) {
+    if (err instanceof ApiError && (err.status === 404 || err.status === 422)) return null;
+    throw err;
+  }
+}
+
+export const getMyVendors = (token: string) => apiFetch<Vendor[]>("/api/v1/vendors/mine", { token });
+export const getVendorProducts = (token: string, vendorId: string) =>
+  apiFetch<Product[]>(`/api/v1/vendors/${vendorId}/products`, { token });
+export const getVendorInquiries = (token: string, vendorId: string) =>
+  apiFetch<Inquiry[]>(`/api/v1/vendors/${vendorId}/inquiries`, { token });
+export const getMyInquiries = (token: string) => apiFetch<Inquiry[]>("/api/v1/inquiries/mine", { token });
+export const getVendorReviewQueue = (token: string) =>
+  apiFetch<Vendor[]>("/api/v1/vendors/review-queue", { token });

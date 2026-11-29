@@ -4,5 +4,19 @@ from app.models.category import Category
 from app.models.listing import Listing
 from app.models.listing_image import ListingImage
 from app.models.profile import Profile
+from app.models.vendor import Inquiry, Product, ProductImage, Vendor, VendorMember
 
-__all__ = ["AIUsage", "Business", "Category", "Listing", "ListingImage", "MenuItem", "Profile"]
+__all__ = [
+    "AIUsage",
+    "Business",
+    "Category",
+    "Inquiry",
+    "Listing",
+    "ListingImage",
+    "MenuItem",
+    "Product",
+    "ProductImage",
+    "Profile",
+    "Vendor",
+    "VendorMember",
+]

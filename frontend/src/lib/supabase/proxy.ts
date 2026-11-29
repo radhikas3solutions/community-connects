@@ -4,7 +4,7 @@ import { SUPABASE_ANON_KEY, SUPABASE_URL, isAuthConfigured } from "@/lib/env";
 import { requestOrigin } from "@/lib/request-origin";
 
 /** Paths that require a signed-in user (optimistic check; the API enforces auth). */
-const PROTECTED_PREFIXES = ["/account", "/sell", "/admin"];
+const PROTECTED_PREFIXES = ["/account", "/sell", "/admin", "/vendor"];
 
 /**
  * Refreshes the Supabase session cookie on every navigation and redirects

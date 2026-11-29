@@ -25,9 +25,14 @@ export default async function ReviewQueuePage() {
         <h1 className="text-3xl font-bold" lang={lang}>
           {t.review.title}
         </h1>
-        <Link href="/admin/directory/import" className="text-sm font-semibold text-brand-700 hover:underline">
-          📋 {t.npiImport.link}
-        </Link>
+        <div className="flex gap-4">
+          <Link href="/admin/vendors" className="text-sm font-semibold text-brand-700 hover:underline">
+            🏪 {t.vendorReview.link}
+          </Link>
+          <Link href="/admin/directory/import" className="text-sm font-semibold text-brand-700 hover:underline">
+            📋 {t.npiImport.link}
+          </Link>
+        </div>
       </div>
       {queue.length === 0 ? (
         <p className="rounded-xl border border-dashed border-line p-8 text-center text-muted">{t.review.empty}</p>

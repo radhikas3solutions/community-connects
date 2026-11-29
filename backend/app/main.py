@@ -14,6 +14,7 @@ from app.api.routes import (
     imports,
     listings,
     me,
+    vendors,
 )
 from app.core.config import get_settings
 
@@ -41,6 +42,8 @@ def create_app() -> FastAPI:
     v1 = APIRouter(prefix="/api/v1")
     for module in (me, categories, listings, ai, businesses, assistant, ask, imports, admin_users):
         v1.include_router(module.router)
+    for router in vendors.routers:
+        v1.include_router(router)
     app.include_router(v1)
     return app
 

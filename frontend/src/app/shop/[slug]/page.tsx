@@ -1,0 +1,174 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ProductCard } from "@/components/ProductCard";
+import { ButtonLink } from "@/components/ui/Button";
+import { Container } from "@/components/ui/Container";
+import { getDictionary, getLang } from "@/i18n/server";
+import { getVendor, getVendorProducts, searchProducts } from "@/lib/api";
+import { localized } from "@/lib/format";
+import { vendorName } from "@/lib/shop";
+import { getSession } from "@/lib/supabase/server";
+import type { Product, Vendor } from "@/lib/types";
+import { InquiryForm } from "../InquiryForm";
+import { VendorContact, VendorStatusBanner } from "../VendorContact";
+
+type Params = Promise<{ slug: string }>;
+
+export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
+  const { slug } = await params;
+  const [vendor, lang] = await Promise.all([getVendor(slug).catch(() => null), getLang()]);
+  if (!vendor) return { title: "Shop" };
+  const title = vendorName(vendor, lang);
+  const description = [vendor.tagline, vendor.city].filter(Boolean).join(" · ").slice(0, 200);
+  return {
+    title,
+    description,
+    alternates: { canonical: `/shop/${vendor.slug}` },
+    openGraph: { type: "website", title, description, images: vendor.banner_url ? [vendor.banner_url] : undefined },
+  };
+}
+
+export default async function StorefrontPage({ params }: { params: Params }) {
+  const { slug } = await params;
+  const [session, { lang, t }] = await Promise.all([getSession(), getDictionary()]);
+  const s = t.shop;
+
+  let vendor: Vendor | null;
+  try {
+    vendor = await getVendor(slug, session?.accessToken);
+  } catch (err) {
+    console.error("[shop] fetch failed", err);
+    return (
+      <Container className="py-16">
+        <p role="status" className="rounded-xl border border-accent-400 bg-accent-100 p-4 text-sm">
+          {t.apiOffline}
+        </p>
+      </Container>
+    );
+  }
+  if (!vendor) notFound();
+  const v = vendor;
+
+  // Members see every live item even while the shop waits for review; shoppers see the public list.
+  let items: Product[];
+  if (v.can_edit && session) {
+    items = (await getVendorProducts(session.accessToken, v.id).catch(() => [])).filter(
+      (p) => p.status === "active" || p.status === "sold_out",
+    );
+  } else {
+    items = (await searchProducts({ vendor: v.slug, sort: "shop", limit: "100" })).data.items;
+  }
+  const name = vendorName(v, lang);
+  const about = localized(v.about_en, v.about_te, lang);
+  const category = v.category ? (lang === "te" ? v.category.name_te : v.category.name_en) : null;
+  const fulfilment = [v.offers_pickup && s.pickup, v.offers_delivery && s.delivery, v.offers_shipping && s.shipping].filter(
+    Boolean,
+  );
+  const isCaterer = v.category?.slug === "shop-caterers";
+
+  return (
+    <div>
+      {v.banner_url ? (
+        // eslint-disable-next-line @next/next/no-img-element -- signed storage URL
+        <img src={v.banner_url} alt="" className="h-40 w-full object-cover sm:h-56" />
+      ) : (
+        <div aria-hidden className="h-24 w-full bg-gradient-to-r from-brand-100 to-accent-100 sm:h-32" />
+      )}
+      <Container className="py-6">
+        <Link href="/shop" className="text-sm text-brand-700 hover:underline">
+          ← {s.allShops}
+        </Link>
+        <div className="mt-3">
+          <VendorStatusBanner vendor={v} t={s} />
+        </div>
+
+        <header className="mt-4 flex flex-wrap items-start gap-4">
+          {v.logo_url ? (
+            // eslint-disable-next-line @next/next/no-img-element -- signed storage URL
+            <img src={v.logo_url} alt="" className="size-20 rounded-2xl border border-line object-cover" />
+          ) : (
+            <span aria-hidden className="grid size-20 place-items-center rounded-2xl bg-brand-50 text-4xl">
+              {v.category?.icon ?? "🏪"}
+            </span>
+          )}
+          <div className="min-w-0 flex-1">
+            <h1 className="text-3xl font-bold" lang={lang === "te" && v.name_te ? "te" : undefined}>
+              {name}
+            </h1>
+            {v.tagline && <p className="mt-1 text-lg">{v.tagline}</p>}
+            <p className="mt-1 text-sm text-muted" lang={lang}>
+              {[category, v.city, ...fulfilment].filter(Boolean).join(" · ")}
+              {v.is_verified && <span className="ml-2 font-semibold text-brand-700">✓ {s.verified}</span>}
+            </p>
+          </div>
+          {v.can_edit && (
+            <ButtonLink href="/vendor" variant="secondary" size="sm">
+              ⚙️ {s.manage}
+            </ButtonLink>
+          )}
+        </header>
+
+        <div className="mt-5">
+          <VendorContact vendor={v} t={s} />
+        </div>
+
+        <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_22rem]">
+          <section aria-labelledby="items-heading">
+            <h2 id="items-heading" className="mb-3 text-xl font-bold" lang={lang}>
+              {s.items}
+            </h2>
+            {items.length ? (
+              <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+                {items.map((p) => (
+                  <li key={p.id}>
+                    <ProductCard product={p} lang={lang} t={t} showVendor={false} />
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="rounded-xl border border-dashed border-line p-8 text-center text-muted" lang={lang}>
+                {s.empty}
+              </p>
+            )}
+          </section>
+
+          <aside className="space-y-6">
+            {about && (
+              <section lang={lang === "te" && v.about_te ? "te" : "en"}>
+                <h2 className="mb-2 text-lg font-bold">{s.about}</h2>
+                <p className="whitespace-pre-line text-sm">{about}</p>
+              </section>
+            )}
+            {v.service_area && (
+              <p className="text-sm">
+                <span className="font-semibold">{s.serviceArea}:</span> {v.service_area}
+              </p>
+            )}
+            {v.policies && (
+              <section>
+                <h2 className="mb-2 text-lg font-bold" lang={lang}>
+                  {s.policies}
+                </h2>
+                <p className="whitespace-pre-line text-sm">{v.policies}</p>
+              </section>
+            )}
+            {v.status === "active" && (
+              <InquiryForm
+                vendorId={v.id}
+                defaultKind={isCaterer ? "catering" : "question"}
+                signedIn={Boolean(session)}
+                loginNext={`/shop/${v.slug}`}
+                lang={lang}
+                t={s.inquiry}
+              />
+            )}
+            <p className="text-xs text-muted" lang={lang}>
+              {s.payNote}
+            </p>
+          </aside>
+        </div>
+      </Container>
+    </div>
+  );
+}

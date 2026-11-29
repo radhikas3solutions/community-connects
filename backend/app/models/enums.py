@@ -19,6 +19,7 @@ class CategoryKind(StrEnum):
     MARKETPLACE = "marketplace"  # items bought / sold / given away
     BUSINESS = "business"  # directory of local businesses & professionals
     COMMUNITY = "community"  # deals, jobs, movies, events (Phase 4)
+    SHOP = "shop"  # vendor storefronts: clothing, jewelry, decor, food, caterers
 
 
 class ListingType(StrEnum):
@@ -67,3 +68,50 @@ class DirectoryStatus(StrEnum):
     ACTIVE = "active"
     REJECTED = "rejected"
     REMOVED = "removed"
+
+
+class VendorStatus(StrEnum):
+    PENDING_REVIEW = "pending_review"  # new storefront, waiting for a moderator
+    ACTIVE = "active"
+    REJECTED = "rejected"
+    SUSPENDED = "suspended"  # taken down by staff
+
+
+class VendorRole(StrEnum):
+    OWNER = "owner"
+    STAFF = "staff"
+
+
+class ProductKind(StrEnum):
+    PRODUCT = "product"  # something to buy: a saree, a necklace, a book
+    AD = "ad"  # an offer or announcement: "Diwali sale, 20% off"
+    MENU_ITEM = "menu_item"  # a dish (restaurants)
+    CATERING_PACKAGE = "catering_package"  # caterers: priced per person or per tray
+    SERVICE = "service"  # mehndi, decor setup, alterations
+
+
+class ProductStatus(StrEnum):
+    DRAFT = "draft"
+    ACTIVE = "active"
+    HIDDEN = "hidden"  # the vendor took it off the storefront for now
+    SOLD_OUT = "sold_out"
+    TAKEN_DOWN = "taken_down"  # removed by a moderator
+    REMOVED = "removed"  # deleted by the vendor (soft delete)
+
+
+class SaleMode(StrEnum):
+    CONTACT = "contact"  # buyers call, WhatsApp or send an inquiry
+    CHECKOUT = "checkout"  # pay in AskMitra (Stripe Connect, a later phase)
+    BOTH = "both"
+
+
+class InquiryKind(StrEnum):
+    QUESTION = "question"
+    ORDER = "order"  # "I'd like 2 of these", the vendor confirms and arranges payment
+    CATERING = "catering"  # event date, guest count, budget
+
+
+class InquiryStatus(StrEnum):
+    NEW = "new"
+    REPLIED = "replied"
+    CLOSED = "closed"

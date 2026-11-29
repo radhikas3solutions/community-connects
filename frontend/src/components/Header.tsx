@@ -19,6 +19,9 @@ export function Header({ t, lang, signedIn }: { t: Dictionary; lang: Language; s
           <Link href="/listings" className="rounded-full px-3 py-2 hover:bg-brand-50">
             {t.nav.browse}
           </Link>
+          <Link href="/shop" className="rounded-full px-3 py-2 hover:bg-brand-50">
+            {t.nav.shop}
+          </Link>
           <Link href="/directory" className="rounded-full px-3 py-2 hover:bg-brand-50">
             {t.nav.directory}
           </Link>

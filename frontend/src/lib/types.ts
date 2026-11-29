@@ -2,7 +2,7 @@
 
 export type Language = "en" | "te";
 export type UserRole = "user" | "business" | "moderator" | "admin";
-export type CategoryKind = "marketplace" | "business" | "community";
+export type CategoryKind = "marketplace" | "business" | "community" | "shop";
 export type ListingType = "sell" | "buy" | "free";
 export type ListingStatus = "draft" | "pending_review" | "active" | "sold" | "removed";
 export type ItemCondition = "new" | "like_new" | "good" | "fair" | "for_parts";
@@ -127,4 +127,97 @@ export interface Business {
   review_note: string | null;
   created_at: string;
   updated_at: string;
+}
+
+// ---------------------------------------------------------------- vendor marketplace
+
+export type VendorStatus = "pending_review" | "active" | "rejected" | "suspended";
+export type VendorRole = "owner" | "staff";
+export type ProductKind = "product" | "ad" | "menu_item" | "catering_package" | "service";
+export type ProductStatus = "draft" | "active" | "hidden" | "sold_out" | "taken_down" | "removed";
+export type SaleMode = "contact" | "checkout" | "both";
+export type InquiryKind = "question" | "order" | "catering";
+export type InquiryStatus = "new" | "replied" | "closed";
+
+export interface VendorSummary {
+  id: string;
+  slug: string;
+  name: string;
+  name_te: string | null;
+  city: string | null;
+  is_verified: boolean;
+  /** Signed, expiring URL. */
+  logo_url: string | null;
+}
+
+export interface Vendor extends VendorSummary {
+  status: VendorStatus;
+  category: Category | null;
+  tagline: string | null;
+  about_en: string | null;
+  about_te: string | null;
+  phone: string | null;
+  whatsapp: string | null;
+  email: string | null;
+  website: string | null;
+  instagram: string | null;
+  facebook: string | null;
+  zip_code: string | null;
+  service_area: string | null;
+  offers_pickup: boolean;
+  offers_delivery: boolean;
+  offers_shipping: boolean;
+  policies: string | null;
+  business_id: string | null;
+  banner_url: string | null;
+  product_count: number;
+  /** Members and staff only. */
+  my_role: VendorRole | null;
+  can_edit: boolean;
+  review_note: string | null;
+  new_inquiries: number | null;
+  created_at: string;
+}
+
+export interface Product {
+  id: string;
+  kind: ProductKind;
+  status: ProductStatus;
+  sale_mode: SaleMode;
+  title_en: string | null;
+  title_te: string | null;
+  description_en: string | null;
+  description_te: string | null;
+  price_cents: number | null;
+  compare_at_cents: number | null;
+  currency: string;
+  price_unit: string | null;
+  min_order_qty: number | null;
+  stock_qty: number | null;
+  is_vegetarian: boolean | null;
+  position: number;
+  category: Category | null;
+  vendor: VendorSummary;
+  images: ListingImage[];
+  review_note: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Inquiry {
+  id: string;
+  kind: InquiryKind;
+  status: InquiryStatus;
+  message: string;
+  quantity: number | null;
+  event_date: string | null;
+  guest_count: number | null;
+  budget_cents: number | null;
+  contact_name: string | null;
+  contact_phone: string | null;
+  contact_email: string | null;
+  vendor_note: string | null;
+  product: { id: string; title_en: string | null; title_te: string | null } | null;
+  vendor: VendorSummary;
+  created_at: string;
 }
