@@ -38,7 +38,7 @@ export default async function ProductPage({ params }: { params: Params }) {
 
   let product: Product | null;
   try {
-    product = await getProduct(productId, session?.accessToken);
+    product = await getProduct(productId, session?.accessToken, { track: true });
   } catch (err) {
     console.error("[shop] product fetch failed", err);
     return (

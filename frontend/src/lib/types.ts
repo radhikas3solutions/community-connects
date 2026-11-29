@@ -171,6 +171,8 @@ export interface Vendor extends VendorSummary {
   business_id: string | null;
   banner_url: string | null;
   product_count: number;
+  /** The plan whose limits apply now. */
+  plan: Plan;
   /** Members and staff only. */
   my_role: VendorRole | null;
   can_edit: boolean;
@@ -200,6 +202,10 @@ export interface Product {
   vendor: VendorSummary;
   images: ListingImage[];
   review_note: string | null;
+  /** Boosted right now: shown first and in Featured. */
+  is_featured: boolean;
+  /** Members only: hidden because the shop is over its plan's item limit. */
+  plan_hidden: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -220,4 +226,76 @@ export interface Inquiry {
   product: { id: string; title_en: string | null; title_te: string | null } | null;
   vendor: VendorSummary;
   created_at: string;
+}
+
+// ---------------------------------------------------------------- vendor plans (phase 2)
+
+export type Plan = "free" | "starter" | "pro";
+export type BillingInterval = "month" | "year";
+export type StatsLevel = "none" | "basic" | "full";
+export type SubscriptionStatus =
+  | "incomplete"
+  | "incomplete_expired"
+  | "trialing"
+  | "active"
+  | "past_due"
+  | "unpaid"
+  | "canceled"
+  | "paused";
+
+export interface PlanInfo {
+  plan: Plan;
+  max_items: number | null;
+  stats: StatsLevel;
+  featured_per_month: number;
+  staff_accounts: boolean;
+  social_posts_per_month: number;
+  auto_post: boolean;
+  checkout: boolean;
+  price_month_cents: number;
+  price_year_cents: number;
+}
+
+export interface PlanCatalog {
+  plans: PlanInfo[];
+  boost_price_cents: number;
+  boost_days: number;
+  billing_enabled: boolean;
+}
+
+export interface Subscription {
+  plan: Plan;
+  paid_plan: Plan | null;
+  interval: BillingInterval | null;
+  status: SubscriptionStatus | null;
+  current_period_end: string | null;
+  cancel_at_period_end: boolean;
+  grace_until: string | null;
+  override_until: string | null;
+  has_billing_account: boolean;
+  live_items: number;
+  max_items: number | null;
+  hidden_by_plan: number;
+  featured_left: number;
+  billing_enabled: boolean;
+}
+
+export interface Boost {
+  id: string;
+  product_id: string;
+  product_title: string | null;
+  source: "paid" | "plan" | "staff";
+  starts_at: string;
+  ends_at: string;
+  active: boolean;
+}
+
+export interface VendorStats {
+  days: number;
+  level: StatsLevel;
+  storefront_views: number;
+  item_views: number;
+  inquiries: number;
+  daily: { day: string; storefront_views: number; item_views: number; inquiries: number }[] | null;
+  top_items: { product_id: string; title_en: string | null; title_te: string | null; views: number; inquiries: number }[] | null;
 }

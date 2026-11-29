@@ -39,6 +39,11 @@ export function ProductCard({
       )}
       <div className="flex flex-1 flex-col gap-1 p-3">
         <div className="flex flex-wrap gap-1">
+          {product.is_featured && (
+            <span className="w-fit rounded-full bg-accent-500 px-2 py-0.5 text-xs font-semibold text-white">
+              ⭐ {t.plans.featured}
+            </span>
+          )}
           {product.kind !== "product" && (
             <span className="w-fit rounded-full bg-accent-100 px-2 py-0.5 text-xs font-semibold text-accent-600">
               {s.kinds[product.kind]}

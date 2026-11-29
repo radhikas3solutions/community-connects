@@ -3,15 +3,19 @@ import "server-only";
 import { SERVER_API_URL } from "@/lib/env";
 import type {
   AdminProfile,
+  Boost,
   Business,
   Category,
   CategoryKind,
   Inquiry,
   Listing,
   Page,
+  PlanCatalog,
   Product,
   Profile,
+  Subscription,
   Vendor,
+  VendorStats,
   VendorSummary,
 } from "@/lib/types";
 
@@ -139,20 +143,23 @@ const SLUG = /^[a-z0-9-]{3,64}$/;
 const UUID = /^[0-9a-f-]{36}$/i;
 
 /** A storefront by its address; `null` when missing or not visible. Throws when the API is down. */
-export async function getVendor(slug: string, token?: string): Promise<Vendor | null> {
+export async function getVendor(slug: string, token?: string, opts: { track?: boolean } = {}): Promise<Vendor | null> {
   if (!SLUG.test(slug)) return null;
   try {
-    return await apiFetch<Vendor>(`/api/v1/vendors/${slug}`, { token, cache: "no-store" });
+    // `track` counts a shopper's page view for the vendor's stats (the page itself, not metadata).
+    const qs = opts.track ? "?track=true" : "";
+    return await apiFetch<Vendor>(`/api/v1/vendors/${slug}${qs}`, { token, cache: "no-store" });
   } catch (err) {
     if (err instanceof ApiError && (err.status === 404 || err.status === 422)) return null;
     throw err;
   }
 }
 
-export async function getProduct(id: string, token?: string): Promise<Product | null> {
+export async function getProduct(id: string, token?: string, opts: { track?: boolean } = {}): Promise<Product | null> {
   if (!UUID.test(id)) return null;
   try {
-    return await apiFetch<Product>(`/api/v1/products/${id}`, { token, cache: "no-store" });
+    const qs = opts.track ? "?track=true" : "";
+    return await apiFetch<Product>(`/api/v1/products/${id}${qs}`, { token, cache: "no-store" });
   } catch (err) {
     if (err instanceof ApiError && (err.status === 404 || err.status === 422)) return null;
     throw err;
@@ -167,3 +174,25 @@ export const getVendorInquiries = (token: string, vendorId: string) =>
 export const getMyInquiries = (token: string) => apiFetch<Inquiry[]>("/api/v1/inquiries/mine", { token });
 export const getVendorReviewQueue = (token: string) =>
   apiFetch<Vendor[]>("/api/v1/vendors/review-queue", { token });
+
+export const getPlans = () =>
+  safe(apiFetch<PlanCatalog>("/api/v1/billing/plans", { revalidate: 300 }), {
+    plans: [],
+    boost_price_cents: 0,
+    boost_days: 7,
+    billing_enabled: false,
+  } as PlanCatalog);
+export const getSubscription = (token: string, vendorId: string) =>
+  apiFetch<Subscription>(`/api/v1/vendors/${vendorId}/subscription`, { token });
+export const getVendorBoosts = (token: string, vendorId: string) =>
+  apiFetch<Boost[]>(`/api/v1/vendors/${vendorId}/boosts`, { token });
+
+/** The shop's stats, or `null` when the plan doesn't include them (402). */
+export async function getVendorStats(token: string, vendorId: string, days = 30): Promise<VendorStats | null> {
+  try {
+    return await apiFetch<VendorStats>(`/api/v1/vendors/${vendorId}/stats?days=${days}`, { token });
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 402) return null;
+    throw err;
+  }
+}

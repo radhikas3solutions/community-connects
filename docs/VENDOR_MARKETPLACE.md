@@ -1,6 +1,8 @@
 # Vendor Marketplace: Plan
 
-Status: **Phase 1 built** (storefronts, vendor dashboard, contact selling). Phases 2-4 not started.
+Status: **Phase 1 live** (storefronts, vendor dashboard, contact selling). **Phase 2 built** (plans,
+Stripe billing, boosts, stats); billing stays off until the Stripe setup below is done. Phases 3-4
+not started.
 
 Phase 1 as built:
 - API: `backend/app/api/routes/vendors.py`, models in `backend/app/models/vendor.py`, migration `0006`
@@ -11,6 +13,37 @@ Phase 1 as built:
   take an item down (with a note the vendor sees). Suspending a shop hides it and locks editing.
 - Limits: 3 shops per account, 1,000 items per shop, 20 buyer messages per hour. Plan limits come with
   subscriptions (phase 2). `sale_mode` only accepts `contact` until checkout (phase 4).
+
+Phase 2 as built:
+- API: `backend/app/api/routes/billing.py`, plan limits in `backend/app/core/plans.py`, Stripe client in
+  `backend/app/services/billing.py`, migration `0007`.
+- Pages: `/vendor/plan` (plans, Stripe Checkout, Manage billing), boost / feature buttons on
+  `/vendor/products`, stats on `/vendor`, "Featured" on `/shop`, and "Give a shop a plan" for admins on
+  `/admin/vendors`.
+- Limits count **live** items (active or sold out). Drafts and hidden items don't count. After a
+  downgrade, the items at the end of the shop's own order are hidden (`plan_hidden`), never deleted.
+- A failed renewal keeps the plan for `BILLING_GRACE_DAYS` (7) while Stripe retries.
+- Buyer messages (questions, order and catering requests) stay on every plan: buyers never hit a
+  paywall. This differs from the table in section 3, where forms were a Starter feature.
+- Staff accounts are listed as a Pro feature but there is no screen to invite staff yet.
+
+### Turning billing on (Stripe)
+
+1. In Stripe (test mode first), create products: Starter and Pro, each with a monthly and a yearly
+   recurring price, and "Boost" with a one-off price.
+2. Developers → Webhooks: add `https://askmitra-api.fly.dev/api/v1/billing/webhook` with the events
+   `checkout.session.completed`, `checkout.session.async_payment_succeeded` and
+   `customer.subscription.*`. Copy its signing secret.
+3. Settings → Billing → Customer portal: allow card updates, cancelling, invoices, and switching
+   between the Starter and Pro prices.
+4. Settings → Subscriptions and emails → failed payments: retry for about a week, then **cancel** the
+   subscription (the shop then drops to Free).
+5. Set the Fly secrets: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_STARTER_MONTH`,
+   `STRIPE_PRICE_STARTER_YEAR`, `STRIPE_PRICE_PRO_MONTH`, `STRIPE_PRICE_PRO_YEAR`,
+   `STRIPE_PRICE_BOOST` and `SITE_URL=https://askmitra.ai`. If the prices differ from $19 / $190 /
+   $49 / $490 / $10, also set `PRICE_*_CENTS` so the plans page shows the same amounts.
+
+Until steps 1-5 are done, the plans page says paid plans open soon and every shop is on Free.
 
 Small businesses (clothing, jewelry, home decor, books, restaurants, caterers and more) get a
 storefront on AskMitra. Each vendor runs it from a dashboard (their own CMS): products, ads, menus

@@ -2,9 +2,20 @@ import Link from "next/link";
 import type { Dictionary } from "@/i18n/dictionaries";
 import type { Vendor } from "@/lib/types";
 
-type Section = "overview" | "products" | "inquiries" | "storefront";
+type Section = "overview" | "products" | "inquiries" | "storefront" | "plan";
 
-export function VendorNav({ vendor, t, current }: { vendor: Vendor; t: Dictionary["vendor"]; current: Section }) {
+export function VendorNav({
+  vendor,
+  t,
+  current,
+  planLabel,
+}: {
+  vendor: Vendor;
+  t: Dictionary["vendor"];
+  current: Section;
+  /** "💳 Plan · Pro"; pass the plans dictionary's label. */
+  planLabel?: string;
+}) {
   const links: [Section, string, string][] = [
     ["overview", "/vendor", `🏪 ${t.title}`],
     ["products", "/vendor/products", `🛍️ ${t.items}`],
@@ -14,6 +25,7 @@ export function VendorNav({ vendor, t, current }: { vendor: Vendor; t: Dictionar
       `💬 ${t.inquiries}${vendor.new_inquiries ? ` (${t.newCount(vendor.new_inquiries)})` : ""}`,
     ],
     ["storefront", "/vendor/storefront", `⚙️ ${t.details}`],
+    ...(planLabel ? ([["plan", "/vendor/plan", `💳 ${planLabel}`]] as [Section, string, string][]) : []),
   ];
   return (
     <nav aria-label={t.title} className="mb-6 flex gap-1 overflow-x-auto border-b border-line text-sm font-medium">

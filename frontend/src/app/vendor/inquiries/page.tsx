@@ -31,7 +31,7 @@ export default async function VendorInquiriesPage() {
       <h1 className="mb-4 text-3xl font-bold" lang={lang}>
         {vendorName(vendor, lang)}
       </h1>
-      <VendorNav vendor={vendor} t={v} current="inquiries" />
+      <VendorNav vendor={vendor} t={v} current="inquiries" planLabel={`${t.plans.nav} · ${t.plans.names[vendor.plan]}`} />
       {inquiries.length === 0 ? (
         <p className="rounded-xl border border-dashed border-line p-8 text-center text-muted" lang={lang}>
           {b.empty}

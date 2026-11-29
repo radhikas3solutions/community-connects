@@ -77,6 +77,11 @@ test.describe("Vendor marketplace", () => {
     await expect(page).toHaveURL(/\/login\?next=%2Fvendor|\/login\?next=\/vendor/);
   });
 
+  test("plan and billing page requires sign-in", async ({ page }) => {
+    await page.goto("/vendor/plan");
+    await expect(page).toHaveURL(/\/login\?next=%2Fvendor%2Fplan|\/login\?next=\/vendor\/plan/);
+  });
+
   test("malformed shop addresses are a 404", async ({ page }) => {
     const res = await page.goto("/shop/Not_A_Shop!");
     expect(res?.status()).toBe(404);

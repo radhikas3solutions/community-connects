@@ -35,3 +35,11 @@ export function toCents(value: string): number | null {
 export const fromCents = (cents: number | null) => (cents == null ? "" : String(cents / 100));
 
 export const instagramHref = (handle: string) => `https://www.instagram.com/${encodeURIComponent(handle)}/`;
+
+/** "Dec 28, 2026" / Telugu equivalent, for plan and boost dates. */
+export const shortDate = (iso: string, lang: Language) =>
+  new Date(iso).toLocaleDateString(lang === "te" ? "te-IN" : "en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });

@@ -36,7 +36,7 @@ export default async function StorefrontPage({ params }: { params: Params }) {
 
   let vendor: Vendor | null;
   try {
-    vendor = await getVendor(slug, session?.accessToken);
+    vendor = await getVendor(slug, session?.accessToken, { track: true });
   } catch (err) {
     console.error("[shop] fetch failed", err);
     return (

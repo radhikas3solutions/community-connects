@@ -28,15 +28,17 @@ export default async function ShopPage({ searchParams }: { searchParams: SearchP
     offset: one(sp.offset),
   };
   const filtered = Boolean(params.q || params.category || params.city);
-  const [{ lang, t }, cats, results, shops] = await Promise.all([
+  const offset = Number(params.offset ?? 0) || 0;
+  const [{ lang, t }, cats, results, shops, featured] = await Promise.all([
     getDictionary(),
     getCategories("shop"),
     searchProducts({ ...params, limit: String(PAGE) }),
     searchVendors({ category: params.category, city: params.city, q: params.q, limit: "12" }),
+    // Boosted items, on the landing view only (filtered results already list them first).
+    filtered || offset > 0 ? null : searchProducts({ featured: "true", limit: "8" }),
   ]);
   const s = t.shop;
   const select = "h-11 rounded-full border border-line bg-surface px-4";
-  const offset = Number(params.offset ?? 0) || 0;
   const nextOffset = offset + PAGE < results.data.total ? offset + PAGE : null;
   const nextHref = () => {
     const qs = new URLSearchParams(
@@ -103,6 +105,21 @@ export default async function ShopPage({ searchParams }: { searchParams: SearchP
         <div className="mb-10">
           <CategoryGrid categories={cats.data} lang={lang} hrefFor={(c) => `/shop?category=${c.slug}`} />
         </div>
+      )}
+
+      {featured && featured.data.items.length > 0 && (
+        <section className="mb-10" aria-labelledby="featured-heading">
+          <h2 id="featured-heading" className="mb-3 text-xl font-bold" lang={lang}>
+            ⭐ {t.plans.featuredTitle}
+          </h2>
+          <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+            {featured.data.items.map((p) => (
+              <li key={p.id}>
+                <ProductCard product={p} lang={lang} t={t} />
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       {shops.data.items.length > 0 && (

@@ -3,10 +3,11 @@ import Link from "next/link";
 import { ButtonLink } from "@/components/ui/Button";
 import { Container } from "@/components/ui/Container";
 import { getDictionary } from "@/i18n/server";
-import { getVendorInquiries, getVendorProducts } from "@/lib/api";
+import { getVendorInquiries, getVendorProducts, getVendorStats } from "@/lib/api";
 import { productPrice, productTitle, vendorName } from "@/lib/shop";
 import { VendorStatusBanner } from "../shop/VendorContact";
 import { loadMyVendor } from "./load";
+import { StatsPanel } from "./StatsPanel";
 import { VendorNav, VendorStatusPill } from "./VendorNav";
 
 export const metadata: Metadata = { title: "My shop" };
@@ -34,9 +35,10 @@ export default async function VendorDashboardPage() {
     );
   }
 
-  const [products, inquiries] = await Promise.all([
+  const [products, inquiries, stats] = await Promise.all([
     getVendorProducts(session.accessToken, vendor.id).catch(() => []),
     getVendorInquiries(session.accessToken, vendor.id).catch(() => []),
+    getVendorStats(session.accessToken, vendor.id).catch(() => null),
   ]);
   const fresh = inquiries.filter((i) => i.status === "new").slice(0, 5);
   const live = products.filter((p) => p.status === "active").length;
@@ -54,7 +56,7 @@ export default async function VendorDashboardPage() {
           </ButtonLink>
         </div>
       </div>
-      <VendorNav vendor={vendor} t={v} current="overview" />
+      <VendorNav vendor={vendor} t={v} current="overview" planLabel={`${t.plans.nav} · ${t.plans.names[vendor.plan]}`} />
       <div className="mb-6">
         <VendorStatusBanner vendor={vendor} t={t.shop} />
       </div>
@@ -74,6 +76,8 @@ export default async function VendorDashboardPage() {
           <ButtonLink href="/vendor/products/new">➕ {v.newItem}</ButtonLink>
         </li>
       </ul>
+
+      <StatsPanel stats={stats} lang={lang} t={t.plans} />
 
       <section className="mb-8">
         <div className="mb-3 flex items-baseline justify-between">

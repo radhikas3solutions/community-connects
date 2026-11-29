@@ -23,7 +23,7 @@ export default async function StorefrontSettingsPage() {
       <h1 className="mb-4 text-3xl font-bold" lang={lang}>
         {vendorName(vendor, lang)}
       </h1>
-      <VendorNav vendor={vendor} t={t.vendor} current="storefront" />
+      <VendorNav vendor={vendor} t={t.vendor} current="storefront" planLabel={`${t.plans.nav} · ${t.plans.names[vendor.plan]}`} />
       <div className="grid gap-6 sm:grid-cols-[auto_1fr]" lang={lang}>
         <PhotoUpload vendorId={vendor.id} kind="logo" current={vendor.logo_url} label={f.logo} t={f} />
         <PhotoUpload vendorId={vendor.id} kind="banner" current={vendor.banner_url} label={f.banner} t={f} />

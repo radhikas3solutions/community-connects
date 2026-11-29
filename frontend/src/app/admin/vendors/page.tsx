@@ -6,6 +6,7 @@ import { getDictionary } from "@/i18n/server";
 import { getMe, getVendorReviewQueue } from "@/lib/api";
 import { vendorName } from "@/lib/shop";
 import { getSession } from "@/lib/supabase/server";
+import { PlanOverrideForm } from "./PlanOverrideForm";
 import { VendorReviewActions } from "./VendorReviewActions";
 
 export const metadata: Metadata = { title: "Shop review queue" };
@@ -77,6 +78,11 @@ export default async function VendorReviewPage() {
             </li>
           ))}
         </ul>
+      )}
+      {me.role === "admin" && (
+        <div className="mt-10" lang={lang}>
+          <PlanOverrideForm t={t.plans} />
+        </div>
       )}
     </Container>
   );
