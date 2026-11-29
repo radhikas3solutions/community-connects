@@ -178,6 +178,9 @@ export interface Vendor extends VendorSummary {
   can_edit: boolean;
   review_note: string | null;
   new_inquiries: number | null;
+  /** Members only: the social inbox is on for this shop. */
+  inbox_enabled: boolean;
+  inbox_unread: number | null;
   created_at: string;
 }
 
@@ -298,4 +301,68 @@ export interface VendorStats {
   inquiries: number;
   daily: { day: string; storefront_views: number; item_views: number; inquiries: number }[] | null;
   top_items: { product_id: string; title_en: string | null; title_te: string | null; views: number; inquiries: number }[] | null;
+}
+
+// ---------------------------------------------------------------- social inbox
+
+export type InboxChannel = "whatsapp" | "instagram";
+export type InboxWindow = "free_form" | "template_only" | "human_agent" | "closed";
+
+export interface InboxAccount {
+  id: string;
+  channel: InboxChannel;
+  display_name: string | null;
+  display_phone: string | null;
+  status: "connected" | "disconnected";
+  coexistence: boolean;
+  mock: boolean;
+  created_at: string;
+}
+
+export interface InboxStatus {
+  enabled: boolean;
+  mode: "mock" | "live";
+  meta_app_id: string | null;
+  embedded_signup_config_id: string | null;
+  is_owner: boolean;
+  accounts: InboxAccount[];
+  unread: number;
+  open: number;
+}
+
+export interface InboxConversation {
+  id: string;
+  channel: InboxChannel;
+  status: "open" | "closed";
+  contact: { id: string; name: string | null; wa_id: string | null; ig_username: string | null };
+  assigned_to: string | null;
+  last_message_at: string | null;
+  last_message_preview: string | null;
+  unread_count: number;
+  window: InboxWindow;
+  window_closes_at: string | null;
+}
+
+export interface InboxMessage {
+  id: string;
+  direction: "in" | "out";
+  source: "customer" | "agent" | "business_app" | "history";
+  type: string;
+  text: string | null;
+  media_url: string | null;
+  media_type: string | null;
+  template_name: string | null;
+  status: "received" | "sent" | "delivered" | "read" | "failed";
+  error: string | null;
+  sent_at: string;
+}
+
+export interface InboxTemplate {
+  id: string;
+  name: string;
+  language: string;
+  category: string | null;
+  status: string;
+  body: string | null;
+  param_count: number;
 }

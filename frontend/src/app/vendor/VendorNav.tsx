@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { Dictionary } from "@/i18n/dictionaries";
 import type { Vendor } from "@/lib/types";
 
-type Section = "overview" | "products" | "inquiries" | "storefront" | "plan";
+type Section = "overview" | "products" | "inquiries" | "social" | "storefront" | "plan";
 
 export function VendorNav({
   vendor,
@@ -24,6 +24,15 @@ export function VendorNav({
       "/vendor/inquiries",
       `💬 ${t.inquiries}${vendor.new_inquiries ? ` (${t.newCount(vendor.new_inquiries)})` : ""}`,
     ],
+    ...(vendor.inbox_enabled
+      ? ([
+          [
+            "social",
+            "/vendor/social",
+            `📥 ${t.social.nav}${vendor.inbox_unread ? ` (${t.newCount(vendor.inbox_unread)})` : ""}`,
+          ],
+        ] as [Section, string, string][])
+      : []),
     ["storefront", "/vendor/storefront", `⚙️ ${t.details}`],
     ...(planLabel ? ([["plan", "/vendor/plan", `💳 ${planLabel}`]] as [Section, string, string][]) : []),
   ];

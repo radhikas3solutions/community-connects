@@ -58,6 +58,10 @@ class Settings(BaseSettings):
     meta_app_secret: str = ""
     meta_webhook_verify_token: str = ""
     meta_graph_version: str = "v23.0"
+    # Embedded Signup (website popup); the configuration id comes from Facebook Login for Business.
+    meta_embedded_signup_config_id: str = ""
+    # Feature flag for the shop inbox. Comma-separated shop slugs, or "*" for every shop.
+    inbox_enabled_shops: str = ""
 
     # Retention (days)
     retention_webhook_days: int = 30
@@ -90,6 +94,10 @@ class Settings(BaseSettings):
     @property
     def billing_configured(self) -> bool:
         return bool(self.stripe_secret_key and self.stripe_webhook_secret)
+
+    def inbox_enabled_for(self, slug: str) -> bool:
+        allowed = {s.strip() for s in self.inbox_enabled_shops.split(",") if s.strip()}
+        return "*" in allowed or slug in allowed
 
     @property
     def meta_live(self) -> bool:

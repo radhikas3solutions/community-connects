@@ -38,7 +38,17 @@ from app.core.config import Settings, get_settings
 from app.core.plans import effective_plan
 from app.core.security import AuthUser
 from app.db.session import get_db
-from app.models import Boost, Business, Category, Inquiry, Product, ProductImage, Profile, Vendor
+from app.models import (
+    Boost,
+    Business,
+    Category,
+    Conversation,
+    Inquiry,
+    Product,
+    ProductImage,
+    Profile,
+    Vendor,
+)
 from app.models.enums import (
     CategoryKind,
     InquiryKind,
@@ -190,6 +200,17 @@ def _vendor_out(
             )
             or 0
         )
+        role = out.my_role
+        if role is not None and get_settings().inbox_enabled_for(vendor.slug):
+            out.inbox_enabled = True
+            out.inbox_unread = int(
+                db.scalar(
+                    select(func.coalesce(func.sum(Conversation.unread_count), 0)).where(
+                        Conversation.vendor_id == vendor.id
+                    )
+                )
+                or 0
+            )
     return out
 
 

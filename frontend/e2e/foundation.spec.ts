@@ -77,6 +77,11 @@ test.describe("Vendor marketplace", () => {
     await expect(page).toHaveURL(/\/login\?next=%2Fvendor|\/login\?next=\/vendor/);
   });
 
+  test("social inbox requires sign-in", async ({ page }) => {
+    await page.goto("/vendor/social");
+    await expect(page).toHaveURL(/\/login\?next=%2Fvendor%2Fsocial|\/login\?next=\/vendor\/social/);
+  });
+
   test("plan and billing page requires sign-in", async ({ page }) => {
     await page.goto("/vendor/plan");
     await expect(page).toHaveURL(/\/login\?next=%2Fvendor%2Fplan|\/login\?next=\/vendor\/plan/);
