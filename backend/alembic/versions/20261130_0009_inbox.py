@@ -26,13 +26,19 @@ def _check(name: str, column: str, values: list[str]) -> sa.CheckConstraint:
 
 def _ts() -> list[sa.Column]:
     return [
-        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
-        sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
+        sa.Column(
+            "created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False
+        ),
+        sa.Column(
+            "updated_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False
+        ),
     ]
 
 
 def _fk(col: str, table: str, src: str, ondelete: str) -> sa.ForeignKeyConstraint:
-    return sa.ForeignKeyConstraint([col], [f"{table}.id"], ondelete=ondelete, name=f"fk_{src}_{col}_{table}")
+    return sa.ForeignKeyConstraint(
+        [col], [f"{table}.id"], ondelete=ondelete, name=f"fk_{src}_{col}_{table}"
+    )
 
 
 CHANNELS = ["whatsapp", "instagram"]
@@ -101,12 +107,16 @@ def upgrade() -> None:
         _fk("channel_account_id", "channel_accounts", "conversations", "CASCADE"),
         _fk("contact_id", "contacts", "conversations", "CASCADE"),
         _fk("assigned_to", "profiles", "conversations", "SET NULL"),
-        sa.UniqueConstraint("channel_account_id", "contact_id", name="uq_conversations_account_contact"),
+        sa.UniqueConstraint(
+            "channel_account_id", "contact_id", name="uq_conversations_account_contact"
+        ),
         _check("ck_conversations_conversation_channel", "channel", CHANNELS),
         _check("ck_conversations_conversation_status", "status", ["open", "closed"]),
     )
     op.create_index("ix_conversations_vendor_id", "conversations", ["vendor_id"])
-    op.create_index("ix_conversations_vendor_last", "conversations", ["vendor_id", "last_message_at"])
+    op.create_index(
+        "ix_conversations_vendor_last", "conversations", ["vendor_id", "last_message_at"]
+    )
 
     op.create_table(
         "messages",
@@ -130,8 +140,14 @@ def upgrade() -> None:
         _fk("sent_by", "profiles", "messages", "SET NULL"),
         sa.UniqueConstraint("provider_message_id", name="uq_messages_provider_message_id"),
         _check("ck_messages_direction", "direction", ["in", "out"]),
-        _check("ck_messages_message_source", "source", ["customer", "agent", "business_app", "history"]),
-        _check("ck_messages_message_status", "status", ["received", "sent", "delivered", "read", "failed"]),
+        _check(
+            "ck_messages_message_source", "source", ["customer", "agent", "business_app", "history"]
+        ),
+        _check(
+            "ck_messages_message_status",
+            "status",
+            ["received", "sent", "delivered", "read", "failed"],
+        ),
     )
     op.create_index("ix_messages_vendor_id", "messages", ["vendor_id"])
     op.create_index("ix_messages_conversation_sent", "messages", ["conversation_id", "sent_at"])

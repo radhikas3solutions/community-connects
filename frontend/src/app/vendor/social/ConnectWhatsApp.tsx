@@ -49,7 +49,7 @@ export function ConnectWhatsApp({
   vendorId: string;
   status: InboxStatus;
   lang: Language;
-  onConnected: () => Promise<void>;
+  onConnected: () => void;
 }) {
   const t = dictionaries[lang].vendor.social;
   const [consent, setConsent] = useState(false);
@@ -83,7 +83,7 @@ export function ConnectWhatsApp({
       method: "POST",
       body: JSON.stringify({ consent, coexistence, ...body }),
     });
-    await onConnected();
+    onConnected();
   }
 
   async function connect() {

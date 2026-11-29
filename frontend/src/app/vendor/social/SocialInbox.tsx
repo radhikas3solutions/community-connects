@@ -23,18 +23,18 @@ export function SocialInbox({ vendorId, lang }: { vendorId: string; lang: Langua
   const base = `/api/v1/vendors/${vendorId}/inbox`;
   const [status, setStatus] = useState<InboxStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
-
-  const loadStatus = useCallback(async () => {
-    try {
-      setStatus(await browserApi<InboxStatus>(`${base}/status`));
-    } catch {
-      setError(t.error);
-    }
-  }, [base, t.error]);
+  const [version, setVersion] = useState(0);
+  const reloadStatus = useCallback(() => setVersion((n) => n + 1), []);
 
   useEffect(() => {
-    void loadStatus();
-  }, [loadStatus]);
+    let live = true;
+    browserApi<InboxStatus>(`${base}/status`)
+      .then((s) => live && setStatus(s))
+      .catch(() => live && setError(t.error));
+    return () => {
+      live = false;
+    };
+  }, [base, t.error, version]);
 
   if (error) return <p role="alert" className="text-red-700">{error}</p>;
   if (!status) return <p className="text-muted">…</p>;
@@ -47,9 +47,9 @@ export function SocialInbox({ vendorId, lang }: { vendorId: string; lang: Langua
         <p className="rounded-xl border border-accent-400 bg-accent-100 p-3 text-sm">{t.testMode}</p>
       )}
       {!account ? (
-        <ConnectWhatsApp vendorId={vendorId} status={status} lang={lang} onConnected={loadStatus} />
+        <ConnectWhatsApp vendorId={vendorId} status={status} lang={lang} onConnected={reloadStatus} />
       ) : (
-        <Inbox vendorId={vendorId} lang={lang} status={status} onAccountsChanged={loadStatus} />
+        <Inbox vendorId={vendorId} lang={lang} status={status} onAccountsChanged={reloadStatus} />
       )}
     </div>
   );
@@ -64,7 +64,7 @@ function Inbox({
   vendorId: string;
   lang: Language;
   status: InboxStatus;
-  onAccountsChanged: () => Promise<void>;
+  onAccountsChanged: () => void;
 }) {
   const t = dictionaries[lang].vendor.social;
   const base = `/api/v1/vendors/${vendorId}/inbox`;
@@ -74,25 +74,28 @@ function Inbox({
   const [convs, setConvs] = useState<InboxConversation[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [tick, setTick] = useState(0);
+  const refreshList = useCallback(() => setTick((n) => n + 1), []);
 
-  const loadList = useCallback(async () => {
+  useEffect(() => {
+    const id = window.setInterval(() => setTick((n) => n + 1), LIST_POLL_MS);
+    return () => window.clearInterval(id);
+  }, []);
+
+  useEffect(() => {
+    let live = true;
     const qs = new URLSearchParams();
     if (filter === "closed") qs.set("status", "closed");
     if (filter === "unread") qs.set("unread", "true");
     if (filter === "mine") qs.set("mine", "true");
     if (q.trim()) qs.set("q", q.trim());
-    try {
-      setConvs(await browserApi<InboxConversation[]>(`${base}/conversations?${qs}`));
-    } catch {
-      /* keep the last list; the next poll retries */
-    }
-  }, [base, filter, q]);
-
-  useEffect(() => {
-    void loadList();
-    const id = window.setInterval(() => void loadList(), LIST_POLL_MS);
-    return () => window.clearInterval(id);
-  }, [loadList]);
+    browserApi<InboxConversation[]>(`${base}/conversations?${qs}`)
+      .then((rows) => live && setConvs(rows))
+      .catch(() => undefined); // keep the last list; the next poll retries
+    return () => {
+      live = false;
+    };
+  }, [base, filter, q, tick]);
 
   async function tryMessage() {
     setBusy(true);
@@ -101,7 +104,7 @@ function Inbox({
         method: "POST",
         body: JSON.stringify({ text: t.tryText }),
       });
-      await loadList();
+      refreshList();
       setSelected(c.id);
     } finally {
       setBusy(false);
@@ -111,7 +114,7 @@ function Inbox({
   async function disconnect() {
     if (!window.confirm(t.confirmDisconnect)) return;
     await browserApi(`${base}/accounts/${account.id}`, { method: "DELETE" });
-    await onAccountsChanged();
+    onAccountsChanged();
   }
 
   return (
@@ -208,7 +211,7 @@ function Inbox({
               conversationId={selected}
               lang={lang}
               onBack={() => setSelected(null)}
-              onChanged={loadList}
+              onChanged={refreshList}
             />
           ) : (
             <p className="m-auto p-6 text-sm text-muted">{t.pick}</p>
@@ -230,7 +233,7 @@ function Thread({
   conversationId: string;
   lang: Language;
   onBack: () => void;
-  onChanged: () => Promise<void>;
+  onChanged: () => void;
 }) {
   const d = dictionaries[lang].vendor.social;
   const [conv, setConv] = useState<InboxConversation | null>(null);
@@ -243,23 +246,38 @@ function Thread({
   const [error, setError] = useState<string | null>(null);
   const bottom = useRef<HTMLDivElement>(null);
   const url = `${base}/conversations/${conversationId}`;
-
-  const load = useCallback(async () => {
-    try {
-      const data = await browserApi<{ conversation: InboxConversation; messages: InboxMessage[] }>(url);
-      setConv(data.conversation);
-      setMessages((prev) => (prev.length === data.messages.length && prev.at(-1)?.status === data.messages.at(-1)?.status ? prev : data.messages));
-    } catch {
-      /* the next poll retries */
-    }
-  }, [url]);
+  const [tick, setTick] = useState(0);
+  const reload = useCallback(() => setTick((n) => n + 1), []);
 
   useEffect(() => {
-    void load().then(() => browserApi(`${url}/read`, { method: "POST" }).then(onChanged).catch(() => undefined));
-    const id = window.setInterval(() => void load(), THREAD_POLL_MS);
+    const id = window.setInterval(() => setTick((n) => n + 1), THREAD_POLL_MS);
     return () => window.clearInterval(id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [load]);
+  }, []);
+
+  useEffect(() => {
+    let live = true;
+    browserApi<{ conversation: InboxConversation; messages: InboxMessage[] }>(url)
+      .then((data) => {
+        if (!live) return;
+        setConv(data.conversation);
+        setMessages((prev) =>
+          prev.length === data.messages.length && prev.at(-1)?.status === data.messages.at(-1)?.status
+            ? prev
+            : data.messages,
+        );
+      })
+      .catch(() => undefined); // the next poll retries
+    return () => {
+      live = false;
+    };
+  }, [url, tick]);
+
+  // Opening a conversation marks it read.
+  useEffect(() => {
+    browserApi(`${url}/read`, { method: "POST" })
+      .then(() => onChanged())
+      .catch(() => undefined);
+  }, [url, onChanged]);
 
   useEffect(() => {
     bottom.current?.scrollIntoView({ block: "end" });
@@ -284,11 +302,11 @@ function Thread({
       setText("");
       setTemplateId("");
       setParams([]);
-      await load();
-      await onChanged();
+      reload();
+      onChanged();
     } catch (err) {
       setError(err instanceof BrowserApiError && err.message ? err.message : d.error);
-      await load();
+      reload();
     } finally {
       setBusy(false);
     }
@@ -296,8 +314,8 @@ function Thread({
 
   async function patch(body: Record<string, unknown>) {
     await browserApi(url, { method: "PATCH", body: JSON.stringify(body) });
-    await load();
-    await onChanged();
+    reload();
+    onChanged();
   }
 
   async function refreshTemplates() {
