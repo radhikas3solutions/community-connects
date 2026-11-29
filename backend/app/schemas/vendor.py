@@ -198,6 +198,9 @@ class VendorOut(VendorSummaryOut):
     can_edit: bool = False
     review_note: str | None = None
     new_inquiries: int | None = None
+    # Members only: the social inbox is switched on for this shop, and its unread count.
+    inbox_enabled: bool = False
+    inbox_unread: int | None = None
     created_at: datetime
 
 

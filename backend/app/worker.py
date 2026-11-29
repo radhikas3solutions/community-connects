@@ -9,7 +9,11 @@ from datetime import UTC, datetime, timedelta
 
 from app.core.config import get_settings
 from app.db.session import get_sessionmaker
-from app.services import jobs, retention
+from app.services import (
+    inbox,  # noqa: F401 - registers the inbox.fetch_media handler
+    jobs,
+    retention,
+)
 from app.services.meta import ingest  # noqa: F401 - registers the meta.event handler
 
 log = logging.getLogger("app.worker")

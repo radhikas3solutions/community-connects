@@ -11,8 +11,8 @@ Two modules on top of the AskMitra Marketplace (vendor storefronts, formerly "Sh
   saves it privately for that member, and lets them recommend it to the community, which then goes
   through moderation and the business's own consent before anything is public.
 
-Status: **Phase 0 and Phase 1 are built on `feature/marketplace-social-inbox`. Phase 2 onwards waits
-for approval.**
+Status: **Phases 0 and 1 are live (merged 2026-11-29). Phase 2 (WhatsApp inbox) is built on
+`feature/inbox-phase2`, works end to end in mock mode, and goes live after Meta setup.**
 
 ## What exists today (checked 2026-11-29)
 
@@ -110,7 +110,7 @@ features untouched. **Approval is needed before each phase from Phase 2.**
 - **Done when**: tests cover encryption round-trip and rotation, bad and good signatures, duplicate
   webhook delivered twice is processed once, job retry and dead-letter, retention purge.
 
-### Phase 2: Vendor inbox (WhatsApp first)
+### Phase 2: Vendor inbox (WhatsApp first) ✅ built (mock mode)
 - Meta Embedded Signup in the vendor dashboard (Facebook Login for Business with the Embedded
   Signup configuration), including **coexistence** onboarding for numbers already on the WhatsApp
   Business app where Meta supports it; store the business token (encrypted), WABA id and phone
@@ -211,13 +211,13 @@ check that one shop cannot read another shop's conversations.
 | `META_APP_SECRET` | Webhook signatures and token exchange (secret) | 1 |
 | `META_WEBHOOK_VERIFY_TOKEN` | Webhook GET verification (secret, any random string) | 1 |
 | `META_GRAPH_VERSION` | e.g. `v23.0` | 2 |
-| `META_EMBEDDED_SIGNUP_CONFIG_ID` | Facebook Login for Business configuration id | 2 |
+| `META_EMBEDDED_SIGNUP_CONFIG_ID` | Facebook Login for Business configuration id (the API hands it to the website) | 2 |
+| `INBOX_ENABLED_SHOPS` | Feature flag: comma-separated shop slugs, or `*` for all. Empty = inbox hidden | 2 |
 | `META_SYSTEM_USER_TOKEN` | AskMitra's own WABA (referral bot) (secret) | 5 |
 | `REFERRAL_BOT_PHONE_NUMBER_ID` | AskMitra bot number | 5 |
 | `INSTAGRAM_APP_ID`, `INSTAGRAM_APP_SECRET` | Instagram Login | 3 |
 | `MEDIA_BUCKET_INBOX`, `MEDIA_BUCKET_REFERRALS` | Private Supabase buckets | 2, 5 |
 | `RETENTION_WEBHOOK_DAYS`, `RETENTION_REFERRAL_MEDIA_DAYS` | Overrides | 1 |
-| `NEXT_PUBLIC_META_APP_ID`, `NEXT_PUBLIC_META_EMBEDDED_SIGNUP_CONFIG_ID` | Website, for the signup popup | 2 |
 
 Secrets go in with `fly secrets set`, never in `fly.toml` or the repo.
 
@@ -250,6 +250,21 @@ Long lead times: business verification and app review can take days to weeks. St
    the referral bot (what is stored, retention, deletion), and a data deletion URL.
 9. Check Meta's current coexistence availability and messaging pricing for the US and India before
    launch; they change.
+
+## Phase 2 in practice
+
+- Turn it on for one shop: `fly secrets set INBOX_ENABLED_SHOPS=zuriqstudio ENCRYPTION_KEYS=<key> -a askmitra-api`.
+- The shop owner opens **My shop → Social inbox**. In mock mode the button reads "Connect a test number";
+  "Send a test message" then plays a customer writing in, through the real webhook pipeline.
+- Live: set `META_MODE=live`, `META_APP_ID`, `META_APP_SECRET`, `META_WEBHOOK_VERIFY_TOKEN`,
+  `META_EMBEDDED_SIGNUP_CONFIG_ID`. The button opens Meta's Embedded Signup; with "I use this number in
+  the WhatsApp Business app" ticked it runs the coexistence flow and the number is not re-registered.
+- API: `GET /vendors/{id}/inbox/status`, `POST …/whatsapp/connect`, `DELETE …/accounts/{id}`,
+  `GET …/conversations`, `GET|PATCH …/conversations/{id}`, `POST …/conversations/{id}/read`,
+  `POST …/conversations/{id}/messages` (409 `window_closed` outside the window), `GET …/templates`,
+  `POST …/templates/sync`, `POST …/try` (mock only).
+- Access: shop members only. AskMitra moderators can't read shops' customer chats. Connecting and
+  disconnecting is owner-only. Disconnecting deletes the token; past chats stay.
 
 ## Mock integration mode
 

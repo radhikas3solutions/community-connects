@@ -18,7 +18,7 @@ log = logging.getLogger(__name__)
 PROVIDER = "meta"
 
 
-def ingest(db: Session, body: dict[str, Any]) -> dict[str, int]:
+def ingest(db: Session, body: dict[str, Any], new_ids: list[str] | None = None) -> dict[str, int]:
     """Insert each event (duplicates are skipped by the unique key) and enqueue the new ones."""
     new = dup = 0
     for ev in split_events(body):
@@ -40,6 +40,8 @@ def ingest(db: Session, body: dict[str, Any]) -> dict[str, int]:
             dup += 1
             continue
         new += 1
+        if new_ids is not None:
+            new_ids.append(str(event_id))
         jobs.enqueue(
             db, "meta.event", {"event_id": str(event_id)}, dedupe_key=f"meta.event:{event_id}"
         )
@@ -51,10 +53,13 @@ def ingest(db: Session, body: dict[str, Any]) -> dict[str, int]:
 
 @jobs.handler("meta.event")
 def process_event(db: Session, payload: dict[str, Any]) -> None:
-    """Phase 1: mark the event processed. Phase 2 adds inbox handling per channel and kind."""
+    """Apply an event to the shop inbox it belongs to; events for no connected shop are ignored."""
+    from app.services import inbox  # imported here: inbox imports jobs, which imports nothing back
+
     ev = db.scalars(select(WebhookEvent).where(WebhookEvent.id == payload["event_id"])).first()
     if ev is None or ev.status != WebhookStatus.RECEIVED:
         return
-    ev.status = WebhookStatus.IGNORED  # no inbox yet; kept for audit and replay
+    used = inbox.handle_event(db, ev)
+    ev.status = WebhookStatus.PROCESSED if used else WebhookStatus.IGNORED
     ev.processed_at = datetime.now(UTC)
     db.commit()

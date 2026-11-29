@@ -166,3 +166,38 @@ class JobStatus(StrEnum):
 class ConsentAction(StrEnum):
     GRANTED = "granted"
     WITHDRAWN = "withdrawn"
+
+
+class Channel(StrEnum):
+    WHATSAPP = "whatsapp"
+    INSTAGRAM = "instagram"
+
+
+class ChannelStatus(StrEnum):
+    CONNECTED = "connected"
+    DISCONNECTED = "disconnected"
+
+
+class ConversationStatus(StrEnum):
+    OPEN = "open"
+    CLOSED = "closed"
+
+
+class MessageDirection(StrEnum):
+    INBOUND = "in"
+    OUTBOUND = "out"
+
+
+class MessageSource(StrEnum):
+    CUSTOMER = "customer"
+    AGENT = "agent"  # sent from the AskMitra inbox
+    BUSINESS_APP = "business_app"  # coexistence: sent from the WhatsApp Business app on the phone
+    HISTORY = "history"  # coexistence history sync
+
+
+class MessageStatus(StrEnum):
+    RECEIVED = "received"
+    SENT = "sent"
+    DELIVERED = "delivered"
+    READ = "read"
+    FAILED = "failed"

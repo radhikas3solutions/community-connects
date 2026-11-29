@@ -226,7 +226,8 @@ def _mock_meta_client() -> MockMetaClient:
 
 @lru_cache
 def _http_meta_client() -> HttpMetaClient:
-    return HttpMetaClient(get_settings().meta_graph_version)
+    s = get_settings()
+    return HttpMetaClient(s.meta_graph_version, s.meta_app_id, s.meta_app_secret)
 
 
 def get_meta_client(settings: Settings = Depends(get_settings)) -> MetaClient:
