@@ -24,7 +24,8 @@ type Props = {
   defaultKind: ProductKind;
   lang: Language;
   t: Dictionary["vendor"]["products"];
-  shop: Dictionary["shop"];
+  // Plain strings only: the shop dictionary also holds functions, which cannot cross to a client component.
+  shop: Pick<Dictionary["shop"], "kinds" | "veg" | "nonVeg">;
 };
 
 const intOrNull = (s: string) => (s.trim() === "" ? null : Math.max(0, Math.round(Number(s))));

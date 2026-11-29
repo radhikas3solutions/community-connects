@@ -40,7 +40,7 @@ export default async function EditProductPage({ params }: { params: Promise<{ id
         defaultKind={product.kind}
         lang={lang}
         t={t.vendor.products}
-        shop={t.shop}
+        shop={{ kinds: t.shop.kinds, veg: t.shop.veg, nonVeg: t.shop.nonVeg }}
       />
     </Container>
   );

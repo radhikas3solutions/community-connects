@@ -35,7 +35,7 @@ export default async function NewProductPage() {
         defaultKind={DEFAULT_KIND[vendor.category?.slug ?? ""] ?? "product"}
         lang={lang}
         t={t.vendor.products}
-        shop={t.shop}
+        shop={{ kinds: t.shop.kinds, veg: t.shop.veg, nonVeg: t.shop.nonVeg }}
       />
     </Container>
   );
