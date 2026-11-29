@@ -41,6 +41,8 @@ const en = {
     search: "Search listings",
     searchButton: "Search",
     results: (n: number) => `${n} result${n === 1 ? "" : "s"}`,
+    fromShops: "From local shops",
+    seeAllInShop: (n: number) => `See all ${n} in Shop`,
   },
   auth: {
     title: "Welcome to AskMitra",
@@ -737,6 +739,8 @@ const te: Dictionary = {
     search: "ప్రకటనలు వెతకండి",
     searchButton: "వెతకండి",
     results: (n: number) => `${n} ఫలితాలు`,
+    fromShops: "స్థానిక దుకాణాల నుండి",
+    seeAllInShop: (n: number) => `దుకాణంలో మొత్తం ${n} చూడండి`,
   },
   auth: {
     title: "ఆస్క్ మిత్రకు స్వాగతం",

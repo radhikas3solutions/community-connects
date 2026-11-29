@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ListingCard } from "@/components/ListingCard";
+import { ProductCard } from "@/components/ProductCard";
 import { Button } from "@/components/ui/Button";
 import { Container } from "@/components/ui/Container";
 import { getDictionary } from "@/i18n/server";
-import { getCategories, searchListings } from "@/lib/api";
+import { getCategories, searchListings, searchProducts } from "@/lib/api";
 
 export const metadata: Metadata = { title: "Browse listings" };
 
@@ -21,11 +22,15 @@ export default async function ListingsPage({ searchParams }: { searchParams: Sea
     sort: one(sp.sort) ?? "newest",
     offset: one(sp.offset),
   };
-  const [{ lang, t }, cats, results] = await Promise.all([
+  // A search also looks in local shops, unless the member is filtering to free or wanted posts.
+  const withShops = Boolean(params.q) && (!params.listing_type || params.listing_type === "sell");
+  const [{ lang, t }, cats, results, shopItems] = await Promise.all([
     getDictionary(),
     getCategories("marketplace"),
     searchListings(params),
+    withShops ? searchProducts({ q: params.q, limit: "4" }) : null,
   ]);
+  const shopHits = shopItems?.ok ? shopItems.data : null;
 
   const typeTabs = [
     { value: undefined, label: t.browse.all },
@@ -97,6 +102,26 @@ export default async function ListingsPage({ searchParams }: { searchParams: Sea
             );
           })}
         </nav>
+      )}
+
+      {shopHits && shopHits.items.length > 0 && (
+        <section aria-labelledby="shop-hits" className="mb-8 rounded-2xl border border-line bg-surface p-4">
+          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+            <h2 id="shop-hits" className="text-lg font-bold">
+              {t.browse.fromShops}
+            </h2>
+            <Link href={`/shop?${new URLSearchParams({ q: params.q ?? "" })}`} className="text-sm font-semibold text-brand-700 hover:underline">
+              {t.browse.seeAllInShop(shopHits.total)} →
+            </Link>
+          </div>
+          <ul className="grid grid-cols-2 gap-4 md:grid-cols-4">
+            {shopHits.items.map((p) => (
+              <li key={p.id}>
+                <ProductCard product={p} lang={lang} t={t} />
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       {!results.ok ? (
