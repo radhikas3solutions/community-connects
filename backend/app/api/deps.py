@@ -16,6 +16,7 @@ from app.services.ai_intake import ClaudeIntakeAssistant, IntakeAssistant
 from app.services.ai_listing import ClaudeListingDrafter, ListingDrafter
 from app.services.ai_menu import ClaudeMenuReader, MenuReader
 from app.services.ai_search import ClaudeSearchAgent, SearchAgent
+from app.services.billing import BillingProvider, StripeBilling
 from app.services.npi import HttpNpiClient, NpiClient
 from app.services.osm import HttpOsmClient, OsmClient
 from app.services.storage import PhotoStorage, SupabaseStorage
@@ -214,3 +215,18 @@ def _http_osm_client() -> HttpOsmClient:
 
 def get_osm_client() -> OsmClient:
     return _http_osm_client()
+
+
+@lru_cache
+def _stripe_billing() -> StripeBilling:
+    return StripeBilling(get_settings())
+
+
+def get_billing(settings: Settings = Depends(get_settings)) -> BillingProvider:
+    """Stripe, or 503 until the Stripe keys are set (the plans page then says billing is off)."""
+    if not settings.billing_configured:
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail={"code": "billing_unavailable", "message": "Billing is not set up yet"},
+        )
+    return _stripe_billing()

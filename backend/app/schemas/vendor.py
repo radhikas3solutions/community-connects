@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 from app.models.enums import (
     InquiryKind,
     InquiryStatus,
+    Plan,
     ProductKind,
     ProductStatus,
     SaleMode,
@@ -191,6 +192,7 @@ class VendorOut(VendorSummaryOut):
     business_id: uuid.UUID | None
     banner_url: str | None = None
     product_count: int = 0
+    plan: Plan = Plan.FREE  # the plan whose limits apply now
     # For the vendor's own members (and staff) only.
     my_role: VendorRole | None = None
     can_edit: bool = False
@@ -289,6 +291,8 @@ class ProductOut(BaseModel):
     vendor: VendorSummaryOut
     images: list[ProductImageOut] = Field(default_factory=list)
     review_note: str | None = None  # members and staff only
+    is_featured: bool = False  # boosted right now
+    plan_hidden: bool = False  # members only: hidden because the shop is over its plan limit
     created_at: datetime
     updated_at: datetime
 

@@ -115,3 +115,35 @@ class InquiryStatus(StrEnum):
     NEW = "new"
     REPLIED = "replied"
     CLOSED = "closed"
+
+
+class Plan(StrEnum):
+    """A vendor's subscription plan (limits live in app/core/plans.py)."""
+
+    FREE = "free"
+    STARTER = "starter"
+    PRO = "pro"
+
+
+class SubscriptionStatus(StrEnum):
+    """Mirrors Stripe's subscription statuses."""
+
+    INCOMPLETE = "incomplete"
+    INCOMPLETE_EXPIRED = "incomplete_expired"
+    TRIALING = "trialing"
+    ACTIVE = "active"
+    PAST_DUE = "past_due"
+    UNPAID = "unpaid"
+    CANCELED = "canceled"
+    PAUSED = "paused"
+
+
+class BillingInterval(StrEnum):
+    MONTH = "month"
+    YEAR = "year"
+
+
+class BoostSource(StrEnum):
+    PAID = "paid"  # a one-off "Boost this item" purchase
+    PLAN = "plan"  # Pro's monthly featured slot
+    STAFF = "staff"  # given by an admin

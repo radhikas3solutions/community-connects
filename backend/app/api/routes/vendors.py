@@ -6,6 +6,7 @@
   between buyer and vendor for now; in-app checkout comes later (docs/VENDOR_MARKETPLACE.md).
 """
 
+import contextlib
 import logging
 import uuid
 from collections.abc import Iterable, Sequence
@@ -24,9 +25,10 @@ from app.api.deps import (
 )
 from app.api.photos import read_photos, upload_photos
 from app.core.config import Settings, get_settings
+from app.core.plans import effective_plan
 from app.core.security import AuthUser
 from app.db.session import get_db
-from app.models import Business, Category, Inquiry, Product, ProductImage, Profile, Vendor
+from app.models import Boost, Business, Category, Inquiry, Product, ProductImage, Profile, Vendor
 from app.models.enums import (
     CategoryKind,
     InquiryStatus,
@@ -55,6 +57,7 @@ from app.schemas.vendor import (
     slugify,
 )
 from app.services.storage import PhotoStorage
+from app.services.vendor_plans import boosted, get_subscription, record_view, require_room
 
 log = logging.getLogger(__name__)
 
@@ -130,11 +133,14 @@ def _vendor_out(
     urls = _sign(storage, _vendor_paths(vendor))
     can_edit = _can_edit(vendor, viewer)
     count_statuses = DASHBOARD_STATUSES if can_edit else PUBLIC_PRODUCT_STATUSES
-    product_count = db.scalar(
+    count_stmt = (
         select(func.count())
         .select_from(Product)
         .where(Product.vendor_id == vendor.id, Product.status.in_(count_statuses))
     )
+    if not can_edit:
+        count_stmt = count_stmt.where(Product.plan_hidden.is_(False))
+    product_count = db.scalar(count_stmt)
     out = VendorOut(
         **_summary(vendor, urls).model_dump(),
         status=vendor.status,
@@ -157,6 +163,7 @@ def _vendor_out(
         business_id=vendor.business_id,
         banner_url=urls.get(vendor.banner_path or ""),
         product_count=product_count or 0,
+        plan=effective_plan(get_subscription(db, vendor.id), get_settings()),
         created_at=vendor.created_at,
     )
     if can_edit:
@@ -174,10 +181,28 @@ def _vendor_out(
     return out
 
 
+def _featured_ids(db: Session, ids: list[uuid.UUID]) -> set[uuid.UUID]:
+    if not ids:
+        return set()
+    now = datetime.now(UTC)
+    return set(
+        db.scalars(
+            select(Boost.product_id).where(
+                Boost.product_id.in_(ids), Boost.starts_at <= now, Boost.ends_at > now
+            )
+        )
+    )
+
+
 def render_products(
-    products_: Sequence[Product], storage: PhotoStorage | None, *, private: bool = False
+    products_: Sequence[Product],
+    storage: PhotoStorage | None,
+    *,
+    private: bool = False,
+    db: Session | None = None,
 ) -> list[ProductOut]:
     """API objects for products, signing every photo URL in one storage call."""
+    featured = _featured_ids(db, [p.id for p in products_]) if db is not None else set()
     paths: list[str | None] = []
     for p in products_:
         paths += [img.storage_path for img in p.images]
@@ -212,6 +237,8 @@ def render_products(
                 if img.storage_path in urls
             ],
             review_note=p.review_note if private else None,
+            is_featured=p.id in featured,
+            plan_hidden=p.plan_hidden if private else False,
             created_at=p.created_at,
             updated_at=p.updated_at,
         )
@@ -390,12 +417,16 @@ def get_vendor(
     db: Session = Depends(get_db),
     user: AuthUser | None = Depends(get_optional_user),
     storage: PhotoStorage | None = Depends(get_storage),
+    track: bool = Query(default=False, description="Count a page view (the storefront page)"),
 ) -> VendorOut:
     vendor = db.scalars(select(Vendor).where(Vendor.slug == slug.lower())).first()
     viewer = _viewer(db, user)
     if vendor is None or (vendor.status != VendorStatus.ACTIVE and not _can_edit(vendor, viewer)):
         # Shops waiting for review (or rejected / suspended) are visible to members and staff.
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Shop not found")
+    if track and vendor.status == VendorStatus.ACTIVE and not _can_edit(vendor, viewer):
+        record_view(db, vendor.id)
+        db.commit()
     return _vendor_out(db, vendor, viewer, storage)
 
 
@@ -571,7 +602,7 @@ def vendor_products(
         .where(Product.vendor_id == vendor.id, Product.status.in_(DASHBOARD_STATUSES))
         .order_by(Product.position, Product.created_at.desc())
     ).unique()
-    return render_products(list(rows), storage, private=True)
+    return render_products(list(rows), storage, private=True, db=db)
 
 
 def _check_publishable(product: Product) -> None:
@@ -597,6 +628,7 @@ def create_product(
     db: Session = Depends(get_db),
     profile: Profile = Depends(get_current_profile),
     storage: PhotoStorage | None = Depends(get_storage),
+    settings: Settings = Depends(get_settings),
 ) -> ProductOut:
     vendor = _get_editable_vendor(db, vendor_id, profile)
     _validate_shop_category(db, payload.category_id)
@@ -616,6 +648,8 @@ def create_product(
     if product.category_id is None:
         product.category_id = vendor.category_id
     _check_publishable(product)
+    if product.status in PUBLIC_PRODUCT_STATUSES:
+        require_room(db, vendor.id, settings, product)
     db.add(product)
     db.commit()
     db.refresh(product)
@@ -662,6 +696,7 @@ def send_inquiry(
             product is None
             or product.vendor_id != vendor.id
             or product.status not in PUBLIC_PRODUCT_STATUSES
+            or product.plan_hidden
         ):
             raise HTTPException(status.HTTP_404_NOT_FOUND, "Item not found")
     since = datetime.now(UTC) - timedelta(hours=1)
@@ -694,7 +729,11 @@ def _product_query() -> Select[tuple[Product]]:
     return (
         select(Product)
         .join(Vendor, Product.vendor_id == Vendor.id)
-        .where(Product.status == ProductStatus.ACTIVE, Vendor.status == VendorStatus.ACTIVE)
+        .where(
+            Product.status == ProductStatus.ACTIVE,
+            Product.plan_hidden.is_(False),
+            Vendor.status == VendorStatus.ACTIVE,
+        )
     )
 
 
@@ -710,6 +749,7 @@ def search_products(
     min_price: int | None = Query(default=None, ge=0, description="Cents"),
     max_price: int | None = Query(default=None, ge=0, description="Cents"),
     sort: str = Query(default="newest", pattern="^(newest|price_asc|price_desc|relevance|shop)$"),
+    featured: bool = Query(default=False, description="Only boosted (featured) items"),
     limit: int = Query(default=24, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
 ) -> Page[ProductOut]:
@@ -730,6 +770,8 @@ def search_products(
                 Vendor.service_area.ilike(pattern, escape="\\"),
             )
         )
+    if featured:
+        stmt = stmt.where(boosted())
     if min_price is not None:
         stmt = stmt.where(Product.price_cents >= min_price)
     if max_price is not None:
@@ -747,6 +789,8 @@ def search_products(
             )
         )
     total = db.scalar(select(func.count()).select_from(stmt.order_by(None).subquery())) or 0
+    if sort in ("newest", "relevance") and not vendor:
+        stmt = stmt.order_by(boosted().desc())  # boosted items first in browse and search
     if sort == "price_asc":
         stmt = stmt.order_by(Product.price_cents.asc().nulls_last())
     elif sort == "price_desc":
@@ -757,7 +801,9 @@ def search_products(
         stmt = stmt.order_by(Product.position)
     stmt = stmt.order_by(Product.created_at.desc())
     rows = db.scalars(stmt.limit(limit).offset(offset)).unique().all()
-    return Page(items=render_products(rows, storage), total=total, limit=limit, offset=offset)
+    return Page(
+        items=render_products(rows, storage, db=db), total=total, limit=limit, offset=offset
+    )
 
 
 @products.get("/{product_id}", response_model=ProductOut)
@@ -766,16 +812,22 @@ def get_product(
     db: Session = Depends(get_db),
     user: AuthUser | None = Depends(get_optional_user),
     storage: PhotoStorage | None = Depends(get_storage),
+    track: bool = Query(default=False, description="Count a page view (the item page)"),
 ) -> ProductOut:
     product = _get_product(db, product_id)
     viewer = _viewer(db, user)
     can_edit = _can_edit(product.vendor, viewer)
     public = (
-        product.status in PUBLIC_PRODUCT_STATUSES and product.vendor.status == VendorStatus.ACTIVE
+        product.status in PUBLIC_PRODUCT_STATUSES
+        and not product.plan_hidden
+        and product.vendor.status == VendorStatus.ACTIVE
     )
     if not (public or can_edit):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Item not found")
-    return render_products([product], storage, private=can_edit)[0]
+    if track and public and not can_edit:
+        record_view(db, product.vendor_id, product.id)
+        db.commit()
+    return render_products([product], storage, private=can_edit, db=db)[0]
 
 
 @products.patch("/{product_id}", response_model=ProductOut)
@@ -785,6 +837,7 @@ def update_product(
     db: Session = Depends(get_db),
     profile: Profile = Depends(get_current_profile),
     storage: PhotoStorage | None = Depends(get_storage),
+    settings: Settings = Depends(get_settings),
 ) -> ProductOut:
     product = _get_editable_product(db, product_id, profile)
     if product.status == ProductStatus.TAKEN_DOWN and not _is_staff(profile):
@@ -795,12 +848,20 @@ def update_product(
     for key in ("kind", "sale_mode", "status", "position"):
         if key in changes and changes[key] is None:
             changes.pop(key)
+    was_public = product.status in PUBLIC_PRODUCT_STATUSES
     for key, value in changes.items():
         setattr(product, key, value)
     _check_publishable(product)
+    if product.status in PUBLIC_PRODUCT_STATUSES:
+        if not was_public:
+            require_room(db, product.vendor_id, settings, product)  # going live: needs room
+        elif product.plan_hidden:
+            # Hidden by the plan limit: show it again if there's room now; editing is allowed.
+            with contextlib.suppress(HTTPException):
+                require_room(db, product.vendor_id, settings, product)
     db.commit()
     db.refresh(product)
-    return render_products([product], storage, private=True)[0]
+    return render_products([product], storage, private=True, db=db)[0]
 
 
 @products.delete("/{product_id}", status_code=status.HTTP_204_NO_CONTENT)

@@ -8,6 +8,7 @@ from app.api.routes import (
     ai,
     ask,
     assistant,
+    billing,
     businesses,
     categories,
     health,
@@ -42,7 +43,7 @@ def create_app() -> FastAPI:
     v1 = APIRouter(prefix="/api/v1")
     for module in (me, categories, listings, ai, businesses, assistant, ask, imports, admin_users):
         v1.include_router(module.router)
-    for router in vendors.routers:
+    for router in (*vendors.routers, *billing.routers):
         v1.include_router(router)
     app.include_router(v1)
     return app

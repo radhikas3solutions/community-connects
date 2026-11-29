@@ -208,6 +208,9 @@ class Product(TimestampMixin, Base):
     is_vegetarian: Mapped[bool | None] = mapped_column(Boolean)
     position: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     review_note: Mapped[str | None] = mapped_column(String(500))  # moderator's takedown reason
+    # Hidden because the shop is over its plan's item limit (after a downgrade). Not deleted:
+    # it comes back when the vendor upgrades or makes room.
+    plan_hidden: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
 
     search_vector = mapped_column(TSVECTOR, Computed(PRODUCT_SEARCH_SQL, persisted=True))
 

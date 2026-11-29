@@ -46,6 +46,32 @@ class Settings(BaseSettings):
     ai_chat_turns_per_hour: int = 60
     ai_chat_turns_per_day: int = 200
 
+    # The website, for links back from Stripe Checkout and the billing portal.
+    site_url: str = "http://localhost:3000"
+
+    # Stripe Billing (vendor subscriptions and boosts). Billing is off until the secret key
+    # and webhook secret are set. Price ids come from the Stripe dashboard (Products).
+    stripe_secret_key: str = ""
+    stripe_webhook_secret: str = ""
+    stripe_price_starter_month: str = ""
+    stripe_price_starter_year: str = ""
+    stripe_price_pro_month: str = ""
+    stripe_price_pro_year: str = ""
+    stripe_price_boost: str = ""
+    # Shown on the plans page; keep them in line with the Stripe prices above.
+    price_starter_month_cents: int = 1900
+    price_starter_year_cents: int = 19000  # 2 months free
+    price_pro_month_cents: int = 4900
+    price_pro_year_cents: int = 49000
+    price_boost_cents: int = 1000
+    boost_days: int = 7
+    # After a failed payment the vendor keeps their plan this long, then drops to Free.
+    billing_grace_days: int = 7
+
+    @property
+    def billing_configured(self) -> bool:
+        return bool(self.stripe_secret_key and self.stripe_webhook_secret)
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]

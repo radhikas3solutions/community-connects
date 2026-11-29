@@ -1,4 +1,5 @@
 from app.models.ai_usage import AIUsage
+from app.models.billing import Boost, ProductView, StripeEvent, VendorSubscription, VendorView
 from app.models.business import Business, MenuItem
 from app.models.category import Category
 from app.models.listing import Listing
@@ -8,6 +9,7 @@ from app.models.vendor import Inquiry, Product, ProductImage, Vendor, VendorMemb
 
 __all__ = [
     "AIUsage",
+    "Boost",
     "Business",
     "Category",
     "Inquiry",
@@ -16,7 +18,11 @@ __all__ = [
     "MenuItem",
     "Product",
     "ProductImage",
+    "ProductView",
     "Profile",
+    "StripeEvent",
     "Vendor",
     "VendorMember",
+    "VendorSubscription",
+    "VendorView",
 ]
