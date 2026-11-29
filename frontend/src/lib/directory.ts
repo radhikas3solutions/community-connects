@@ -13,9 +13,10 @@ const digits = (phone: string) => phone.replace(/\D/g, "");
 export const telHref = (phone: string) => `tel:${phone.trim().startsWith("+") ? "+" : ""}${digits(phone)}`;
 
 /** wa.me needs the full international number; bare 10-digit numbers are taken as US (+1). */
-export function whatsappChatHref(phone: string) {
+/** WhatsApp chat link; `text` pre-fills the customer's first message. */
+export function whatsappChatHref(phone: string, text?: string) {
   const d = digits(phone);
-  return `https://wa.me/${d.length === 10 ? `1${d}` : d}`;
+  return `https://wa.me/${d.length === 10 ? `1${d}` : d}${text ? `?text=${encodeURIComponent(text)}` : ""}`;
 }
 
 /** Google Maps search for a business's street address; null for individuals / no address. */

@@ -6,6 +6,7 @@ import { ButtonLink } from "@/components/ui/Button";
 import { Container } from "@/components/ui/Container";
 import { getDictionary, getLang } from "@/i18n/server";
 import { getProduct, getVendor } from "@/lib/api";
+import { SITE_URL } from "@/lib/env";
 import { money, productDescription, productPrice, productTitle, vendorName } from "@/lib/shop";
 import { getSession } from "@/lib/supabase/server";
 import type { InquiryKind, Product } from "@/lib/types";
@@ -143,7 +144,12 @@ export default async function ProductPage({ params }: { params: Params }) {
             </p>
           )}
 
-          <VendorContact vendor={vendor} t={s} size="sm" />
+          <VendorContact
+            vendor={vendor}
+            t={s}
+            size="sm"
+            whatsappText={s.whatsappAbout(title, price, `${SITE_URL}/shop/${vendor.slug}/${p.id}`)}
+          />
 
           {isPublic && (
             <InquiryForm

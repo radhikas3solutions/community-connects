@@ -4,15 +4,25 @@ import { telHref, whatsappChatHref } from "@/lib/directory";
 import { instagramHref } from "@/lib/shop";
 import type { Vendor } from "@/lib/types";
 
-/** Call / WhatsApp / email / web / social buttons for a storefront. */
-export function VendorContact({ vendor, t, size = "md" }: { vendor: Vendor; t: Dictionary["shop"]; size?: "sm" | "md" }) {
+/** Call / WhatsApp / email / web / social buttons for a storefront. `whatsappText` pre-fills a WhatsApp message about an item. */
+export function VendorContact({
+  vendor,
+  t,
+  size = "md",
+  whatsappText,
+}: {
+  vendor: Vendor;
+  t: Dictionary["shop"];
+  size?: "sm" | "md";
+  whatsappText?: string;
+}) {
   const v = vendor;
   const ext = { target: "_blank", rel: "noopener noreferrer nofollow" } as const;
   return (
     <div className="flex flex-wrap gap-2">
       {v.whatsapp && (
-        <a href={whatsappChatHref(v.whatsapp)} {...ext} className={buttonClass("primary", size)}>
-          💬 {t.whatsapp}
+        <a href={whatsappChatHref(v.whatsapp, whatsappText)} {...ext} className={buttonClass("primary", size)}>
+          💬 {whatsappText ? t.askWhatsapp : t.whatsapp}
         </a>
       )}
       {v.phone && (

@@ -8,10 +8,11 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select, update
 
-from app.api.deps import get_storage
+from app.api.deps import get_mailer, get_storage
 from app.db.session import get_sessionmaker
 from app.models import Category, Profile
 from app.models.enums import UserRole
+from app.services.mailer import FakeMailer
 from app.services.storage import InMemoryStorage
 from tests.conftest import auth_header, make_token
 from tests.images import make_photo
@@ -369,3 +370,39 @@ def test_link_directory_entry(client: TestClient) -> None:
     shop = client.post(V, json=body, headers=owner).json()
     assert shop["business_id"] == business_id
     assert client.post(V, json=body, headers=owner).status_code == 409
+
+
+def test_inquiry_emails_the_shop(client: TestClient) -> None:
+    mailer = FakeMailer()
+    client.app.dependency_overrides[get_mailer] = lambda: mailer  # type: ignore[attr-defined]
+    owner, staff = _user(client), _user(client, UserRole.MODERATOR)
+    buyer = _user(client, first_name="Ravi", last_name="K", phone="+17035550190")
+    shop = _create_shop(client, owner, email="Hello@Lakshmi.test")
+    _approve(client, staff, shop["id"])
+    saree = _product(client, owner, shop["id"], title_en="Ikat saree")
+
+    r = client.post(
+        f"{V}/{shop['id']}/inquiries",
+        json={"message": "Is this available in blue?", "product_id": saree["id"]},
+        headers=buyer,
+    )
+    assert r.status_code == 201, r.text
+    assert len(mailer.sent) == 1
+    mail = mailer.sent[0]
+    # The shop's public email and its owner's account email (the test token's address).
+    assert mail["to"] == ["hello@lakshmi.test", "user@example.com"]
+    assert mail["subject"] == "New question for Lakshmi Silks: Ikat saree"
+    text = str(mail["text"])
+    assert "Is this available in blue?" in text
+    assert "From: Ravi K" in text and "Phone: +17035550190" in text
+    assert "/vendor/inquiries" in text
+    assert mail["reply_to"] == "user@example.com"
+
+
+def test_inquiry_without_email_setup_still_works(client: TestClient) -> None:
+    client.app.dependency_overrides[get_mailer] = lambda: None  # type: ignore[attr-defined]
+    owner, staff, buyer = _user(client), _user(client, UserRole.MODERATOR), _user(client)
+    shop = _create_shop(client, owner)
+    _approve(client, staff, shop["id"])
+    r = client.post(f"{V}/{shop['id']}/inquiries", json={"message": "Hi"}, headers=buyer)
+    assert r.status_code == 201, r.text

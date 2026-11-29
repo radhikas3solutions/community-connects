@@ -12,12 +12,22 @@ import uuid
 from collections.abc import Iterable, Sequence
 from datetime import UTC, datetime, timedelta
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Depends,
+    File,
+    HTTPException,
+    Query,
+    UploadFile,
+    status,
+)
 from sqlalchemy import Select, func, literal_column, or_, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import (
     get_current_profile,
+    get_mailer,
     get_optional_user,
     get_storage,
     require_staff,
@@ -31,6 +41,7 @@ from app.db.session import get_db
 from app.models import Boost, Business, Category, Inquiry, Product, ProductImage, Profile, Vendor
 from app.models.enums import (
     CategoryKind,
+    InquiryKind,
     InquiryStatus,
     ProductKind,
     ProductStatus,
@@ -56,6 +67,7 @@ from app.schemas.vendor import (
     VendorUpdate,
     slugify,
 )
+from app.services.mailer import Mailer
 from app.services.storage import PhotoStorage
 from app.services.vendor_plans import boosted, get_subscription, record_view, require_room
 
@@ -683,9 +695,12 @@ def vendor_inquiries(
 def send_inquiry(
     vendor_id: uuid.UUID,
     payload: InquiryCreate,
+    background: BackgroundTasks,
     db: Session = Depends(get_db),
     profile: Profile = Depends(get_current_profile),
     storage: PhotoStorage | None = Depends(get_storage),
+    mailer: Mailer | None = Depends(get_mailer),
+    settings: Settings = Depends(get_settings),
 ) -> InquiryOut:
     vendor = _get_vendor(db, vendor_id)
     if vendor.status != VendorStatus.ACTIVE:
@@ -719,7 +734,56 @@ def send_inquiry(
     db.commit()
     db.refresh(inquiry)
     log.info("inquiry.created vendor=%s kind=%s", vendor.id, inquiry.kind)
+    if mailer is not None:
+        email = _inquiry_email(db, vendor, inquiry, settings)
+        if email is not None:
+            background.add_task(mailer.send, **email)
     return _inquiry_out(inquiry, _sign(storage, _vendor_paths(vendor)), for_vendor=False)
+
+
+_KIND_LABEL = {
+    InquiryKind.QUESTION: "question",
+    InquiryKind.ORDER: "order request",
+    InquiryKind.CATERING: "catering request",
+}
+
+
+def _inquiry_email(
+    db: Session, vendor: Vendor, inquiry: Inquiry, settings: Settings
+) -> dict[str, object] | None:
+    """The email telling a shop about a new message: to the shop's email and its managers."""
+    member_ids = [m.profile_id for m in vendor.members]
+    emails = [vendor.email] + list(
+        db.scalars(select(Profile.email).where(Profile.id.in_(member_ids))) if member_ids else []
+    )
+    to = list(dict.fromkeys(e.strip().lower() for e in emails if e and e.strip()))
+    if not to:
+        return None
+    product = db.get(Product, inquiry.product_id) if inquiry.product_id else None
+    item = (product.title_en or product.title_te) if product else None
+    kind = _KIND_LABEL.get(inquiry.kind, "message")
+    lines = [f"You have a new {kind} on AskMitra" + (f" about {item}." if item else "."), ""]
+    lines += [inquiry.message.strip(), ""]
+    details = [
+        ("Quantity", inquiry.quantity),
+        ("Event date", inquiry.event_date),
+        ("Guests", inquiry.guest_count),
+        ("Budget", f"${inquiry.budget_cents / 100:,.2f}" if inquiry.budget_cents else None),
+        ("From", inquiry.contact_name),
+        ("Phone", inquiry.contact_phone),
+        ("Email", inquiry.contact_email),
+    ]
+    lines += [f"{label}: {value}" for label, value in details if value]
+    site = settings.site_url.rstrip("/")
+    lines += ["", f"Reply on AskMitra: {site}/vendor/inquiries"]
+    if inquiry.contact_email:
+        lines.append("Or reply to this email to write to the customer directly.")
+    return {
+        "to": to,
+        "subject": f"New {kind} for {vendor.name}" + (f": {item}" if item else ""),
+        "text": "\n".join(lines),
+        "reply_to": inquiry.contact_email,
+    }
 
 
 # ---------------------------------------------------------------- products (public + edit)

@@ -17,6 +17,7 @@ from app.services.ai_listing import ClaudeListingDrafter, ListingDrafter
 from app.services.ai_menu import ClaudeMenuReader, MenuReader
 from app.services.ai_search import ClaudeSearchAgent, SearchAgent
 from app.services.billing import BillingProvider, StripeBilling
+from app.services.mailer import Mailer, ResendMailer
 from app.services.npi import HttpNpiClient, NpiClient
 from app.services.osm import HttpOsmClient, OsmClient
 from app.services.storage import PhotoStorage, SupabaseStorage
@@ -215,6 +216,16 @@ def _http_osm_client() -> HttpOsmClient:
 
 def get_osm_client() -> OsmClient:
     return _http_osm_client()
+
+
+@lru_cache
+def _resend_mailer() -> ResendMailer:
+    return ResendMailer(get_settings())
+
+
+def get_mailer(settings: Settings = Depends(get_settings)) -> Mailer | None:
+    """Resend, or None until RESEND_API_KEY is set (then nothing is emailed)."""
+    return _resend_mailer() if settings.email_configured else None
 
 
 @lru_cache

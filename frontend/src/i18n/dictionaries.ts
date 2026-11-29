@@ -478,6 +478,9 @@ const en = {
     allShops: "All shops",
     call: "Call",
     whatsapp: "WhatsApp",
+    askWhatsapp: "Ask on WhatsApp",
+    whatsappAbout: (item: string, price: string | null, url: string) =>
+      `Hi! I'm interested in ${item}${price ? ` (${price})` : ""} that I saw on AskMitra: ${url}`,
     email: "Email",
     website: "Website",
     instagram: "Instagram",
@@ -1164,6 +1167,9 @@ const te: Dictionary = {
     allShops: "అన్ని దుకాణాలు",
     call: "కాల్ చేయండి",
     whatsapp: "వాట్సాప్",
+    askWhatsapp: "వాట్సాప్‌లో అడగండి",
+    whatsappAbout: (item: string, price: string | null, url: string) =>
+      `నమస్తే! AskMitraలో చూసిన ${item}${price ? ` (${price})` : ""} గురించి అడగాలనుకుంటున్నాను: ${url}`,
     email: "ఈమెయిల్",
     website: "వెబ్‌సైట్",
     instagram: "ఇన్‌స్టాగ్రామ్",

@@ -49,6 +49,11 @@ class Settings(BaseSettings):
     # The website, for links back from Stripe Checkout and the billing portal.
     site_url: str = "http://localhost:3000"
 
+    # Email to shops about new messages, sent with Resend (resend.com). Off until the key is set.
+    # The from address must be on a domain verified in Resend.
+    resend_api_key: str = ""
+    email_from: str = "AskMitra <messages@askmitra.ai>"
+
     # Stripe Billing (vendor subscriptions and boosts). Billing is off until the secret key
     # and webhook secret are set. Price ids come from the Stripe dashboard (Products).
     stripe_secret_key: str = ""
@@ -71,6 +76,10 @@ class Settings(BaseSettings):
     @property
     def billing_configured(self) -> bool:
         return bool(self.stripe_secret_key and self.stripe_webhook_secret)
+
+    @property
+    def email_configured(self) -> bool:
+        return bool(self.resend_api_key)
 
     @property
     def cors_origin_list(self) -> list[str]:

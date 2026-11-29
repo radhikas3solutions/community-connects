@@ -15,6 +15,7 @@ primary_region = "iad" # Ashburn, VA: next to the users and Supabase us-east-1
 
 [env]
   ENVIRONMENT = "production"
+  SITE_URL = "https://askmitra.ai" # links in emails and back from Stripe
 
 [processes]
   app = "uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips=*"

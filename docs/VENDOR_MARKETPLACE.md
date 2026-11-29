@@ -45,6 +45,17 @@ Phase 2 as built:
 
 Until steps 1-5 are done, the plans page says paid plans open soon and every shop is on Free.
 
+### Emailing shops about new messages (Resend)
+
+When a customer sends a message, the shop's email and every member's account email get a copy, with
+a link to the inbox. Replying to the email writes to the customer. Until it's set up, messages only
+appear in **My shop → Messages**.
+
+1. Sign up at resend.com, add the domain `askmitra.ai` and add the DNS records it shows (SPF, DKIM).
+2. Create an API key with "Sending access" only.
+3. `fly secrets set RESEND_API_KEY=re_... -a askmitra-api`. Optional: `EMAIL_FROM` (default
+   `AskMitra <messages@askmitra.ai>`; it must be on the verified domain).
+
 Small businesses (clothing, jewelry, home decor, books, restaurants, caterers and more) get a
 storefront on AskMitra. Each vendor runs it from a dashboard (their own CMS): products, ads, menus
 and catering packages, orders, inquiries and social media posts. Vendors pay a monthly
