@@ -23,6 +23,13 @@ const nextConfig: NextConfig = {
         ]
       : [],
   },
+  // Shop was renamed Marketplace; keep old links (shared on WhatsApp, search engines) working.
+  async redirects() {
+    return [
+      { source: "/shop", destination: "/marketplace", permanent: true },
+      { source: "/shop/:path*", destination: "/marketplace/:path*", permanent: true },
+    ];
+  },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

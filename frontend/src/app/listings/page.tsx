@@ -7,7 +7,7 @@ import { Container } from "@/components/ui/Container";
 import { getDictionary } from "@/i18n/server";
 import { getCategories, searchListings, searchProducts } from "@/lib/api";
 
-export const metadata: Metadata = { title: "Browse listings" };
+export const metadata: Metadata = { title: "Classifieds" };
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
@@ -110,7 +110,7 @@ export default async function ListingsPage({ searchParams }: { searchParams: Sea
             <h2 id="shop-hits" className="text-lg font-bold">
               {t.browse.fromShops}
             </h2>
-            <Link href={`/shop?${new URLSearchParams({ q: params.q ?? "" })}`} className="text-sm font-semibold text-brand-700 hover:underline">
+            <Link href={`/marketplace?${new URLSearchParams({ q: params.q ?? "" })}`} className="text-sm font-semibold text-brand-700 hover:underline">
               {t.browse.seeAllInShop(shopHits.total)} →
             </Link>
           </div>

@@ -18,13 +18,13 @@ type Params = Promise<{ slug: string; productId: string }>;
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { productId } = await params;
   const [product, lang] = await Promise.all([getProduct(productId).catch(() => null), getLang()]);
-  if (!product) return { title: "Shop" };
+  if (!product) return { title: "Marketplace" };
   const title = `${productTitle(product, lang)} · ${vendorName(product.vendor, lang)}`;
   const description = productDescription(product, lang).slice(0, 200);
   return {
     title,
     description,
-    alternates: { canonical: `/shop/${product.vendor.slug}/${product.id}` },
+    alternates: { canonical: `/marketplace/${product.vendor.slug}/${product.id}` },
     openGraph: { type: "website", title, description, images: product.images[0] ? [product.images[0].url] : undefined },
   };
 }
@@ -52,7 +52,7 @@ export default async function ProductPage({ params }: { params: Params }) {
   }
   if (!product) notFound();
   // Old links keep working after a shop changes its address.
-  if (product.vendor.slug !== slug) redirect(`/shop/${product.vendor.slug}/${product.id}`);
+  if (product.vendor.slug !== slug) redirect(`/marketplace/${product.vendor.slug}/${product.id}`);
   const vendor = await getVendor(product.vendor.slug, session?.accessToken).catch(() => null);
   if (!vendor) notFound();
 
@@ -65,7 +65,7 @@ export default async function ProductPage({ params }: { params: Params }) {
 
   return (
     <Container className="py-8">
-      <Link href={`/shop/${vendor.slug}`} className="text-sm text-brand-700 hover:underline" lang={lang}>
+      <Link href={`/marketplace/${vendor.slug}`} className="text-sm text-brand-700 hover:underline" lang={lang}>
         ← {vendorName(vendor, lang)}
       </Link>
       {!isPublic && (
@@ -148,7 +148,7 @@ export default async function ProductPage({ params }: { params: Params }) {
             vendor={vendor}
             t={s}
             size="sm"
-            whatsappText={s.whatsappAbout(title, price, `${SITE_URL}/shop/${vendor.slug}/${p.id}`)}
+            whatsappText={s.whatsappAbout(title, price, `${SITE_URL}/marketplace/${vendor.slug}/${p.id}`)}
           />
 
           {isPublic && (
@@ -157,7 +157,7 @@ export default async function ProductPage({ params }: { params: Params }) {
               productId={p.id}
               defaultKind={inquiryKind(p)}
               signedIn={Boolean(session)}
-              loginNext={`/shop/${vendor.slug}/${p.id}`}
+              loginNext={`/marketplace/${vendor.slug}/${p.id}`}
               lang={lang}
               t={s.inquiry}
             />

@@ -1,7 +1,7 @@
 """Vendor marketplace: storefronts that small businesses run themselves.
 
 A vendor (a saree boutique, a jeweller, a caterer, a restaurant) has a public storefront at
-`/shop/<slug>`, members who manage it, products and ads, and inquiries from buyers.
+`/marketplace/<slug>`, members who manage it, products and ads, and inquiries from buyers.
 """
 
 import uuid
@@ -62,7 +62,7 @@ class Vendor(TimestampMixin, Base):
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    slug: Mapped[str] = mapped_column(String(64), unique=True, index=True)  # /shop/<slug>
+    slug: Mapped[str] = mapped_column(String(64), unique=True, index=True)  # /marketplace/<slug>
     status: Mapped[VendorStatus] = mapped_column(
         str_enum(VendorStatus, "vendor_status"),
         default=VendorStatus.PENDING_REVIEW,

@@ -65,9 +65,9 @@ test.describe("UI foundation", () => {
 });
 
 test.describe("Vendor marketplace", () => {
-  test("shop page renders search and the sell call to action", async ({ page }) => {
-    await page.goto("/shop");
-    await expect(page.getByRole("heading", { level: 1, name: "Shop local" })).toBeVisible();
+  test("marketplace page renders search and the sell call to action", async ({ page }) => {
+    await page.goto("/marketplace");
+    await expect(page.getByRole("heading", { level: 1, name: "Marketplace" })).toBeVisible();
     await expect(page.getByPlaceholder("Search products and shops")).toBeVisible();
     await expect(page.getByRole("link", { name: /Open your shop/ }).first()).toHaveAttribute("href", "/vendor");
   });
@@ -83,7 +83,14 @@ test.describe("Vendor marketplace", () => {
   });
 
   test("malformed shop addresses are a 404", async ({ page }) => {
-    const res = await page.goto("/shop/Not_A_Shop!");
+    const res = await page.goto("/marketplace/Not_A_Shop!");
     expect(res?.status()).toBe(404);
+  });
+
+  test("old /shop links redirect to the marketplace", async ({ page }) => {
+    await page.goto("/shop?q=saree");
+    await expect(page).toHaveURL(/\/marketplace\?q=saree$/);
+    const res = await page.goto("/shop/some-shop/123", { waitUntil: "commit" });
+    expect(res?.url()).toMatch(/\/marketplace\/some-shop\/123$/);
   });
 });

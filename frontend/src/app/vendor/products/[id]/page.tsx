@@ -25,7 +25,7 @@ export default async function EditProductPage({ params }: { params: Promise<{ id
         <Link href="/vendor/products" className="text-sm text-brand-700 hover:underline">
           ← {t.vendor.products.back}
         </Link>
-        <Link href={`/shop/${vendor.slug}/${product.id}`} className="text-sm text-brand-700 hover:underline">
+        <Link href={`/marketplace/${vendor.slug}/${product.id}`} className="text-sm text-brand-700 hover:underline">
           👀 {t.vendor.view}
         </Link>
       </div>

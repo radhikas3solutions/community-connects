@@ -52,7 +52,7 @@ export default async function VendorInquiriesPage() {
               {i.product && (
                 <p className="text-sm">
                   <span className="text-muted">{b.about}: </span>
-                  <Link href={`/shop/${vendor.slug}/${i.product.id}`} className="font-semibold text-brand-700 hover:underline">
+                  <Link href={`/marketplace/${vendor.slug}/${i.product.id}`} className="font-semibold text-brand-700 hover:underline">
                     {productTitle(i.product, lang)}
                   </Link>
                 </p>

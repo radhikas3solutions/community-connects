@@ -19,7 +19,7 @@ export default async function JoinPage() {
 
   return (
     <Container className="max-w-2xl py-10">
-      <Link href="/shop" className="text-sm text-brand-700 hover:underline">
+      <Link href="/marketplace" className="text-sm text-brand-700 hover:underline">
         ← {t.shop.title}
       </Link>
       <h1 className="mt-2 text-3xl font-bold" lang={lang}>

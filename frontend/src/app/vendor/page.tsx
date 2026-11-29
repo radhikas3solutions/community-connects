@@ -5,7 +5,7 @@ import { Container } from "@/components/ui/Container";
 import { getDictionary } from "@/i18n/server";
 import { getVendorInquiries, getVendorProducts, getVendorStats } from "@/lib/api";
 import { productPrice, productTitle, vendorName } from "@/lib/shop";
-import { VendorStatusBanner } from "../shop/VendorContact";
+import { VendorStatusBanner } from "../marketplace/VendorContact";
 import { loadMyVendor } from "./load";
 import { StatsPanel } from "./StatsPanel";
 import { VendorNav, VendorStatusPill } from "./VendorNav";
@@ -51,7 +51,7 @@ export default async function VendorDashboardPage() {
         </h1>
         <div className="flex items-center gap-2">
           <VendorStatusPill vendor={vendor} t={v} />
-          <ButtonLink href={`/shop/${vendor.slug}`} variant="secondary" size="sm">
+          <ButtonLink href={`/marketplace/${vendor.slug}`} variant="secondary" size="sm">
             👀 {v.view}
           </ButtonLink>
         </div>
