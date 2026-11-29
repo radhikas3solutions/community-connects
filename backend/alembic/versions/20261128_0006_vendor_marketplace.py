@@ -61,10 +61,10 @@ def _timestamps() -> list[sa.Column]:
 
 
 def _kind_constraint(kinds: list[str]) -> None:
-    op.drop_constraint("ck_categories_category_kind", "categories", type_="check")
-    op.create_check_constraint(
-        "ck_categories_category_kind", "categories", _enum_check("kind", kinds)
-    )
+    # op.f(): the name is final; without it the naming convention would prefix it again.
+    name = op.f("ck_categories_category_kind")
+    op.drop_constraint(name, "categories", type_="check")
+    op.create_check_constraint(name, "categories", _enum_check("kind", kinds))
 
 
 def upgrade() -> None:
