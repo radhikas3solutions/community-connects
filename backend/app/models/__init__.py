@@ -2,6 +2,7 @@ from app.models.ai_usage import AIUsage
 from app.models.billing import Boost, ProductView, StripeEvent, VendorSubscription, VendorView
 from app.models.business import Business, MenuItem
 from app.models.category import Category
+from app.models.integrations import ConsentEvent, Job, WebhookEvent
 from app.models.listing import Listing
 from app.models.listing_image import ListingImage
 from app.models.profile import Profile
@@ -12,7 +13,9 @@ __all__ = [
     "Boost",
     "Business",
     "Category",
+    "ConsentEvent",
     "Inquiry",
+    "Job",
     "Listing",
     "ListingImage",
     "MenuItem",
@@ -25,4 +28,5 @@ __all__ = [
     "VendorMember",
     "VendorSubscription",
     "VendorView",
+    "WebhookEvent",
 ]

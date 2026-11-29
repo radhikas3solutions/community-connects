@@ -16,6 +16,7 @@ from app.api.routes import (
     listings,
     me,
     vendors,
+    webhooks,
 )
 from app.core.config import get_settings
 
@@ -41,7 +42,18 @@ def create_app() -> FastAPI:
 
     app.include_router(health.router)
     v1 = APIRouter(prefix="/api/v1")
-    for module in (me, categories, listings, ai, businesses, assistant, ask, imports, admin_users):
+    for module in (
+        me,
+        categories,
+        listings,
+        ai,
+        businesses,
+        assistant,
+        ask,
+        imports,
+        admin_users,
+        webhooks,
+    ):
         v1.include_router(module.router)
     for router in (*vendors.routers, *billing.routers):
         v1.include_router(router)
