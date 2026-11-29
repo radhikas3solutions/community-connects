@@ -40,10 +40,13 @@ def billing() -> FakeBilling:
 @pytest.fixture
 def client(db_client: TestClient, billing: FakeBilling) -> Iterator[TestClient]:
     settings = Settings(
-        **{**get_settings().model_dump(), **PRICES},
-        stripe_secret_key="sk_test_x",
-        stripe_webhook_secret=SECRET,
-        site_url="https://askmitra.test",
+        **{
+            **get_settings().model_dump(),
+            **PRICES,
+            "stripe_secret_key": "sk_test_x",
+            "stripe_webhook_secret": SECRET,
+            "site_url": "https://askmitra.test",
+        }
     )
     overrides = db_client.app.dependency_overrides  # type: ignore[attr-defined]
     overrides[get_storage] = InMemoryStorage
