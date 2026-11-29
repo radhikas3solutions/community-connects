@@ -18,13 +18,13 @@ type Params = Promise<{ slug: string }>;
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { slug } = await params;
   const [vendor, lang] = await Promise.all([getVendor(slug).catch(() => null), getLang()]);
-  if (!vendor) return { title: "Shop" };
+  if (!vendor) return { title: "Marketplace" };
   const title = vendorName(vendor, lang);
   const description = [vendor.tagline, vendor.city].filter(Boolean).join(" · ").slice(0, 200);
   return {
     title,
     description,
-    alternates: { canonical: `/shop/${vendor.slug}` },
+    alternates: { canonical: `/marketplace/${vendor.slug}` },
     openGraph: { type: "website", title, description, images: vendor.banner_url ? [vendor.banner_url] : undefined },
   };
 }
@@ -76,7 +76,7 @@ export default async function StorefrontPage({ params }: { params: Params }) {
         <div aria-hidden className="h-24 w-full bg-gradient-to-r from-brand-100 to-accent-100 sm:h-32" />
       )}
       <Container className="py-6">
-        <Link href="/shop" className="text-sm text-brand-700 hover:underline">
+        <Link href="/marketplace" className="text-sm text-brand-700 hover:underline">
           ← {s.allShops}
         </Link>
         <div className="mt-3">
@@ -158,7 +158,7 @@ export default async function StorefrontPage({ params }: { params: Params }) {
                 vendorId={v.id}
                 defaultKind={isCaterer ? "catering" : "question"}
                 signedIn={Boolean(session)}
-                loginNext={`/shop/${v.slug}`}
+                loginNext={`/marketplace/${v.slug}`}
                 lang={lang}
                 t={s.inquiry}
               />

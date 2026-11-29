@@ -60,7 +60,7 @@ export function ProductCard({
         </div>
         <h3 className="line-clamp-2 font-semibold" lang={lang}>
           <Link
-            href={`/shop/${product.vendor.slug}/${product.id}`}
+            href={`/marketplace/${product.vendor.slug}/${product.id}`}
             className="after:absolute after:inset-0"
           >
             {title}

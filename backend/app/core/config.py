@@ -49,6 +49,20 @@ class Settings(BaseSettings):
     # The website, for links back from Stripe Checkout and the billing portal.
     site_url: str = "http://localhost:3000"
 
+    # Encryption at rest for third-party tokens: Fernet keys, comma-separated, newest first.
+    encryption_keys: str = ""
+
+    # Meta (WhatsApp Business Cloud API, Instagram). META_MODE=mock never calls Meta.
+    meta_mode: str = "mock"
+    meta_app_id: str = ""
+    meta_app_secret: str = ""
+    meta_webhook_verify_token: str = ""
+    meta_graph_version: str = "v23.0"
+
+    # Retention (days)
+    retention_webhook_days: int = 30
+    retention_dead_job_days: int = 30
+
     # Email to shops about new messages, sent with Resend (resend.com). Off until the key is set.
     # The from address must be on a domain verified in Resend.
     resend_api_key: str = ""
@@ -76,6 +90,10 @@ class Settings(BaseSettings):
     @property
     def billing_configured(self) -> bool:
         return bool(self.stripe_secret_key and self.stripe_webhook_secret)
+
+    @property
+    def meta_live(self) -> bool:
+        return self.meta_mode == "live"
 
     @property
     def email_configured(self) -> bool:

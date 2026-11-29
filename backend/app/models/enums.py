@@ -147,3 +147,22 @@ class BoostSource(StrEnum):
     PAID = "paid"  # a one-off "Boost this item" purchase
     PLAN = "plan"  # Pro's monthly featured slot
     STAFF = "staff"  # given by an admin
+
+
+class WebhookStatus(StrEnum):
+    RECEIVED = "received"
+    PROCESSED = "processed"
+    IGNORED = "ignored"
+    FAILED = "failed"
+
+
+class JobStatus(StrEnum):
+    QUEUED = "queued"
+    RUNNING = "running"
+    DONE = "done"
+    DEAD = "dead"  # gave up after max_attempts
+
+
+class ConsentAction(StrEnum):
+    GRANTED = "granted"
+    WITHDRAWN = "withdrawn"

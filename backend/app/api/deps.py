@@ -18,6 +18,7 @@ from app.services.ai_menu import ClaudeMenuReader, MenuReader
 from app.services.ai_search import ClaudeSearchAgent, SearchAgent
 from app.services.billing import BillingProvider, StripeBilling
 from app.services.mailer import Mailer, ResendMailer
+from app.services.meta.client import HttpMetaClient, MetaClient, MockMetaClient
 from app.services.npi import HttpNpiClient, NpiClient
 from app.services.osm import HttpOsmClient, OsmClient
 from app.services.storage import PhotoStorage, SupabaseStorage
@@ -216,6 +217,21 @@ def _http_osm_client() -> HttpOsmClient:
 
 def get_osm_client() -> OsmClient:
     return _http_osm_client()
+
+
+@lru_cache
+def _mock_meta_client() -> MockMetaClient:
+    return MockMetaClient()
+
+
+@lru_cache
+def _http_meta_client() -> HttpMetaClient:
+    return HttpMetaClient(get_settings().meta_graph_version)
+
+
+def get_meta_client(settings: Settings = Depends(get_settings)) -> MetaClient:
+    """Real Meta only when META_MODE=live; otherwise the mock that never leaves the server."""
+    return _http_meta_client() if settings.meta_live else _mock_meta_client()
 
 
 @lru_cache

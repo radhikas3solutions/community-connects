@@ -5,7 +5,7 @@ test.describe("UI foundation", () => {
     await page.goto("/");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Buy, sell & share with neighbors");
     await expect(page.getByRole("link", { name: /Snap & sell/ })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Browse listings" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Browse classifieds" })).toBeVisible();
   });
 
   test("language toggle switches UI to Telugu and persists", async ({ page }) => {
@@ -29,10 +29,10 @@ test.describe("UI foundation", () => {
     await ctx.close();
   });
 
-  test("browse page has search and listing-type filters", async ({ page }) => {
+  test("classifieds page has search and listing-type filters", async ({ page }) => {
     await page.goto("/listings?listing_type=free");
-    await expect(page.getByRole("heading", { name: "Browse listings" })).toBeVisible();
-    await expect(page.getByRole("searchbox").or(page.getByPlaceholder("Search listings"))).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Classifieds" })).toBeVisible();
+    await expect(page.getByRole("searchbox").or(page.getByPlaceholder("Search classifieds"))).toBeVisible();
     await expect(page.getByRole("link", { name: "Free", exact: true })).toHaveAttribute("aria-current", "page");
   });
 
@@ -65,9 +65,9 @@ test.describe("UI foundation", () => {
 });
 
 test.describe("Vendor marketplace", () => {
-  test("shop page renders search and the sell call to action", async ({ page }) => {
-    await page.goto("/shop");
-    await expect(page.getByRole("heading", { level: 1, name: "Shop local" })).toBeVisible();
+  test("marketplace page renders search and the sell call to action", async ({ page }) => {
+    await page.goto("/marketplace");
+    await expect(page.getByRole("heading", { level: 1, name: "Marketplace" })).toBeVisible();
     await expect(page.getByPlaceholder("Search products and shops")).toBeVisible();
     await expect(page.getByRole("link", { name: /Open your shop/ }).first()).toHaveAttribute("href", "/vendor");
   });
@@ -83,7 +83,14 @@ test.describe("Vendor marketplace", () => {
   });
 
   test("malformed shop addresses are a 404", async ({ page }) => {
-    const res = await page.goto("/shop/Not_A_Shop!");
+    const res = await page.goto("/marketplace/Not_A_Shop!");
     expect(res?.status()).toBe(404);
+  });
+
+  test("old /shop links redirect to the marketplace", async ({ page }) => {
+    await page.goto("/shop?q=saree");
+    await expect(page).toHaveURL(/\/marketplace\?q=saree$/);
+    const res = await page.goto("/shop/some-shop/123", { waitUntil: "commit" });
+    expect(res?.url()).toMatch(/\/marketplace\/some-shop\/123$/);
   });
 });

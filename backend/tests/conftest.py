@@ -12,6 +12,13 @@ TEST_JWT_SECRET = "test-secret-that-is-at-least-32-bytes-long!!"
 os.environ["SUPABASE_JWT_SECRET"] = TEST_JWT_SECRET
 os.environ["SUPABASE_URL"] = ""
 os.environ["ENVIRONMENT"] = "test"
+TEST_META_APP_SECRET = "test-meta-app-secret"
+TEST_META_VERIFY_TOKEN = "test-verify-token"
+TEST_ENCRYPTION_KEY = "q6Ld0zKQb1H7c8F0p2bW3iU0m6XoQe8wJk5rR9yT2sA="
+os.environ["META_MODE"] = "mock"
+os.environ["META_APP_SECRET"] = TEST_META_APP_SECRET
+os.environ["META_WEBHOOK_VERIFY_TOKEN"] = TEST_META_VERIFY_TOKEN
+os.environ["ENCRYPTION_KEYS"] = TEST_ENCRYPTION_KEY
 TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL")
 if TEST_DATABASE_URL:
     os.environ["DATABASE_URL"] = TEST_DATABASE_URL
@@ -88,7 +95,10 @@ def db_client(migrated_db: None) -> Iterator[TestClient]:
 
     with get_engine().begin() as conn:
         conn.execute(
-            text("TRUNCATE listings, vendors, businesses, profiles, stripe_events CASCADE")
+            text(
+                "TRUNCATE listings, vendors, businesses, profiles, stripe_events,"
+                " webhook_events, jobs, consent_events CASCADE"
+            )
         )
     with TestClient(create_app()) as c:
         yield c

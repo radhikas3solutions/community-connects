@@ -38,14 +38,14 @@ export default async function VendorReviewPage() {
           {queue.map((v) => (
             <li key={v.id} className="space-y-3 rounded-[var(--radius-card)] border border-line bg-surface p-4">
               <div>
-                <Link href={`/shop/${v.slug}`} className="text-lg font-semibold hover:underline">
+                <Link href={`/marketplace/${v.slug}`} className="text-lg font-semibold hover:underline">
                   {v.category?.icon} {vendorName(v, lang)}
                 </Link>
                 <p className="text-sm text-muted">
                   {[
                     v.category ? (lang === "te" ? v.category.name_te : v.category.name_en) : null,
                     v.city,
-                    `/shop/${v.slug}`,
+                    `/marketplace/${v.slug}`,
                     `${t.review.added} ${new Date(v.created_at).toLocaleDateString(lang === "te" ? "te-IN" : "en-US")}`,
                   ]
                     .filter(Boolean)

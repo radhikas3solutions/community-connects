@@ -129,7 +129,7 @@ class VendorBase(BaseModel):
 class VendorCreate(VendorBase):
     name: str = Field(min_length=2, max_length=120)
     category_id: int
-    # Optional custom address: askmitra.ai/shop/<slug>. Made from the name when left out.
+    # Optional custom address: askmitra.ai/marketplace/<slug>. Made from the name when left out.
     slug: str | None = Field(default=None, pattern=SLUG_PATTERN)
     # Turn an existing directory entry (that this person added) into a storefront.
     business_id: uuid.UUID | None = None

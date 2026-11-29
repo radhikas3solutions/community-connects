@@ -9,7 +9,7 @@ import { getCategories, searchProducts, searchVendors } from "@/lib/api";
 import { vendorName } from "@/lib/shop";
 
 export const metadata: Metadata = {
-  title: "Shop local",
+  title: "Marketplace",
   description: "Sarees, jewelry, decor, books, sweets and caterers from small businesses in Northern Virginia.",
 };
 
@@ -44,7 +44,7 @@ export default async function ShopPage({ searchParams }: { searchParams: SearchP
     const qs = new URLSearchParams(
       Object.entries({ ...params, offset: String(nextOffset) }).filter((e): e is [string, string] => Boolean(e[1])),
     );
-    return `/shop?${qs}`;
+    return `/marketplace?${qs}`;
   };
 
   return (
@@ -63,7 +63,7 @@ export default async function ShopPage({ searchParams }: { searchParams: SearchP
         </ButtonLink>
       </div>
 
-      <form action="/shop" className="mb-6 grid gap-2 md:grid-cols-[1fr_auto_auto_auto_auto]" role="search">
+      <form action="/marketplace" className="mb-6 grid gap-2 md:grid-cols-[1fr_auto_auto_auto_auto]" role="search">
         <label htmlFor="q" className="sr-only">
           {s.search}
         </label>
@@ -103,7 +103,7 @@ export default async function ShopPage({ searchParams }: { searchParams: SearchP
 
       {!filtered && cats.data.length > 0 && (
         <div className="mb-10">
-          <CategoryGrid categories={cats.data} lang={lang} hrefFor={(c) => `/shop?category=${c.slug}`} />
+          <CategoryGrid categories={cats.data} lang={lang} hrefFor={(c) => `/marketplace?category=${c.slug}`} />
         </div>
       )}
 
@@ -131,7 +131,7 @@ export default async function ShopPage({ searchParams }: { searchParams: SearchP
             {shops.data.items.map((v) => (
               <li key={v.id} className="shrink-0">
                 <Link
-                  href={`/shop/${v.slug}`}
+                  href={`/marketplace/${v.slug}`}
                   className="flex w-40 flex-col items-center gap-2 rounded-[var(--radius-card)] border border-line bg-surface p-3 text-center hover:border-brand-200 hover:bg-brand-50"
                 >
                   {v.logo_url ? (
@@ -165,7 +165,7 @@ export default async function ShopPage({ searchParams }: { searchParams: SearchP
             {filtered && (
               <>
                 {" · "}
-                <Link href="/shop" className="text-brand-700 hover:underline">
+                <Link href="/marketplace" className="text-brand-700 hover:underline">
                   {s.anyCategory}
                 </Link>
               </>

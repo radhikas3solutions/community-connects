@@ -7,7 +7,7 @@ not started.
 Phase 1 as built:
 - API: `backend/app/api/routes/vendors.py`, models in `backend/app/models/vendor.py`, migration `0006`
   (adds the `shop` category kind and 11 shop categories).
-- Pages: `/shop` (browse), `/shop/<slug>` (storefront), `/shop/<slug>/<item>`, `/vendor` (dashboard: items,
+- Pages (renamed from `/shop` on 2026-11-29; old links redirect): `/marketplace` (browse), `/marketplace/<slug>` (storefront), `/marketplace/<slug>/<item>`, `/vendor` (dashboard: items,
   messages, shop details), `/vendor/join`, `/admin/vendors` (review queue).
 - Moderation: new shops wait for a moderator. Items from an approved shop go live at once; moderators can
   take an item down (with a note the vendor sees). Suspending a shop hides it and locks editing.
@@ -18,7 +18,7 @@ Phase 2 as built:
 - API: `backend/app/api/routes/billing.py`, plan limits in `backend/app/core/plans.py`, Stripe client in
   `backend/app/services/billing.py`, migration `0007`.
 - Pages: `/vendor/plan` (plans, Stripe Checkout, Manage billing), boost / feature buttons on
-  `/vendor/products`, stats on `/vendor`, "Featured" on `/shop`, and "Give a shop a plan" for admins on
+  `/vendor/products`, stats on `/vendor`, "Featured" on `/marketplace`, and "Give a shop a plan" for admins on
   `/admin/vendors`.
 - Limits count **live** items (active or sold out). Drafts and hidden items don't count. After a
   downgrade, the items at the end of the shop's own order are hidden (`plan_hidden`), never deleted.
@@ -153,10 +153,10 @@ New categories (seed, EN + Telugu): Clothing & sarees, Jewelry, Home decor, Book
 ## 6. Pages
 
 - Shoppers:
-  - `/shop`: categories, featured vendors, boosted items
-  - `/shop/c/<category>`: filters for price, city, pickup/delivery/shipping, "buy online"
-  - `/shop/<vendor-slug>`: the storefront
-  - `/shop/<vendor-slug>/<product>`
+  - `/marketplace`: categories, featured vendors, boosted items
+  - `/marketplace/c/<category>`: filters for price, city, pickup/delivery/shipping, "buy online"
+  - `/marketplace/<vendor-slug>`: the storefront
+  - `/marketplace/<vendor-slug>/<product>`
   - `/cart` and `/orders`
 - Vendors, under `/vendor` (their CMS):
   - Overview: views, inquiries, orders, revenue
@@ -180,7 +180,7 @@ Each phase ships on its own and gets a sign-off before the next one starts.
 
 1. **Storefronts + vendor CMS (contact selling).**
    - Delivers: vendor sign-up/claim, storefront, products and images, catering inquiries,
-     `/shop` browsing and search, moderation, new categories.
+     `/marketplace` browsing and search, moderation, new categories.
    - Size: about 2-3 weeks.
 2. **Subscriptions.**
    - Delivers: Stripe Billing, plans and limits, Customer Portal, webhooks, boosts and featured

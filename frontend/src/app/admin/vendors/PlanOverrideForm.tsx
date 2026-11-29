@@ -21,7 +21,7 @@ export function PlanOverrideForm({ t }: { t: Dictionary["plans"] }) {
     e.preventDefault();
     setBusy(true);
     setResult(null);
-    // Accept "lakshmi-silks", "/shop/lakshmi-silks" or the full link.
+    // Accept "lakshmi-silks", "/marketplace/lakshmi-silks", an old /shop/ link or the full link.
     const slug = shop.trim().toLowerCase().replace(/\/+$/, "").split("/").pop() ?? "";
     try {
       const vendor = await browserApi<Vendor>(`/api/v1/vendors/${encodeURIComponent(slug)}`);
