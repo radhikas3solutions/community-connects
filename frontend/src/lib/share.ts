@@ -1,7 +1,10 @@
 import { SITE_URL } from "@/lib/env";
 import { formatPrice, localized } from "@/lib/format";
 import { businessName } from "@/lib/directory";
-import type { Business, Language, Listing } from "@/lib/types";
+import { productPrice, productTitle, vendorName } from "@/lib/shop";
+import type { Dictionary } from "@/i18n/dictionaries";
+import type { ShareLabels } from "@/components/ShareListing";
+import type { Business, Language, Listing, Product } from "@/lib/types";
 
 const typeEmoji: Record<Listing["listing_type"], string> = { free: "🆓", sell: "🏷️", buy: "🔎" };
 
@@ -32,4 +35,30 @@ export function businessShareText(b: Business, lang: Language) {
   const category = b.category ? (lang === "te" ? b.category.name_te : b.category.name_en) : null;
   const details = [category, b.city].filter(Boolean).join(" · ");
   return `${b.category?.icon ?? "📍"} ${businessName(b, lang)}\n${details}\n${businessShareUrl(b.id, lang)}`;
+}
+
+export const productShareUrl = (p: Pick<Product, "id" | "vendor">, lang: Language) =>
+  `${SITE_URL}/marketplace/${p.vendor.slug}/${p.id}?lang=${lang}`;
+
+/** e.g. "🛍️ Kalamkari silk saree\n$120 · Zuriq Studio\nhttps://…" */
+export function productShareText(p: Product, lang: Language) {
+  const details = [productPrice(p, lang), vendorName(p.vendor, lang)].filter(Boolean).join(" · ");
+  return `${p.category?.icon ?? "🛍️"} ${productTitle(p, lang)}\n${details}\n${productShareUrl(p, lang)}`;
+}
+
+/** Labels for <ShareListing>, with a section title of the caller's choosing. */
+export function shareLabels(t: Dictionary, title: string): ShareLabels {
+  const d = t.detail;
+  return {
+    title,
+    whatsapp: d.shareWhatsapp,
+    copy: d.copyLink,
+    copied: d.copied,
+    sharePhoto: d.sharePhoto,
+    downloadPhoto: d.downloadPhoto,
+    copyCaption: d.copyCaption,
+    captionCopied: d.captionCopied,
+    photoHint: d.photoHint,
+    photoFailed: d.photoFailed,
+  };
 }

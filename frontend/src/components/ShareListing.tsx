@@ -1,28 +1,121 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { buttonClass } from "@/components/ui/Button";
 
+export interface ShareLabels {
+  title: string;
+  whatsapp: string;
+  copy: string;
+  copied: string;
+  sharePhoto: string;
+  downloadPhoto: string;
+  copyCaption: string;
+  captionCopied: string;
+  photoHint: string;
+  photoFailed: string;
+}
+
+function loadPhoto(imageUrl: string, fileName: string): Promise<File | null> {
+  return fetch(imageUrl)
+    .then((r) => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status)))))
+    .then((b) => {
+      const type = b.type || "image/jpeg";
+      return new File([b], `${fileName}.${type === "image/png" ? "png" : type === "image/webp" ? "webp" : "jpg"}`, { type });
+    })
+    .catch(() => null);
+}
+
+async function writeClipboard(value: string) {
+  try {
+    await navigator.clipboard.writeText(value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Share a listing or product: WhatsApp (pick any chats or groups), the phone's share sheet with
+ * the photo attached (Instagram Feed/Story, WhatsApp, …), or download the photo and copy the
+ * caption to post by hand. The person always presses Post/Send themselves.
+ */
 export function ShareListing({
   text,
   url,
+  imageUrl,
+  fileName = "askmitra",
   labels,
 }: {
-  /** Full message including the link. */
+  /** Full message including the link; also used as the photo caption. */
   text: string;
   url: string;
-  labels: { title: string; whatsapp: string; copy: string; copied: string };
+  /** Cover photo, when there is one. Enables the photo buttons. */
+  imageUrl?: string | null;
+  fileName?: string;
+  labels: ShareLabels;
 }) {
-  const [copied, setCopied] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const photo = useRef<Promise<File | null> | null>(null);
 
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(url);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      window.prompt(labels.copy, url);
+  // Fetch the photo ahead of time: phones only open the share sheet right after a tap.
+  useEffect(() => {
+    photo.current = imageUrl ? loadPhoto(imageUrl, fileName) : null;
+  }, [imageUrl, fileName]);
+
+  function flash(message: string) {
+    setNotice(message);
+    setTimeout(() => setNotice((m) => (m === message ? null : m)), 8000);
+  }
+
+  async function getPhoto() {
+    if (!imageUrl) return null;
+    photo.current ??= loadPhoto(imageUrl, fileName);
+    return photo.current;
+  }
+
+  async function copyLink() {
+    if (await writeClipboard(url)) flash(labels.copied);
+    else window.prompt(labels.copy, url);
+  }
+
+  async function copyCaption() {
+    if (await writeClipboard(text)) flash(labels.captionCopied);
+    else window.prompt(labels.copyCaption, text);
+  }
+
+  async function download() {
+    const file = await getPhoto();
+    if (!file) {
+      flash(labels.photoFailed);
+      return false;
     }
+    const href = URL.createObjectURL(file);
+    const a = document.createElement("a");
+    a.href = href;
+    a.download = file.name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(href), 10_000);
+    return true;
+  }
+
+  async function sharePhoto() {
+    // Instagram ignores shared text, so the caption goes on the clipboard to paste.
+    const copied = await writeClipboard(text);
+    const file = await getPhoto();
+    if (file && navigator.canShare?.({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], text });
+        if (copied) flash(labels.photoHint);
+        return;
+      } catch (err) {
+        if ((err as Error).name === "AbortError") return;
+      }
+    }
+    // No share sheet (most computers): save the photo; the caption is already copied.
+    if ((await download()) && copied) flash(labels.photoHint);
   }
 
   return (
@@ -40,10 +133,28 @@ export function ShareListing({
           </svg>
           {labels.whatsapp}
         </a>
-        <button type="button" onClick={copy} className={buttonClass("secondary", "md")} aria-live="polite">
-          🔗 {copied ? labels.copied : labels.copy}
+        {imageUrl && (
+          <button type="button" onClick={sharePhoto} className={buttonClass("secondary", "md")}>
+            📸 {labels.sharePhoto}
+          </button>
+        )}
+        <button type="button" onClick={copyLink} className={buttonClass("secondary", "md")}>
+          🔗 {labels.copy}
         </button>
       </div>
+      {imageUrl && (
+        <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+          <button type="button" onClick={download} className="text-brand-700 underline-offset-2 hover:underline">
+            ⬇️ {labels.downloadPhoto}
+          </button>
+          <button type="button" onClick={copyCaption} className="text-brand-700 underline-offset-2 hover:underline">
+            📝 {labels.copyCaption}
+          </button>
+        </div>
+      )}
+      <p role="status" aria-live="polite" className="min-h-5 text-sm text-muted">
+        {notice}
+      </p>
     </div>
   );
 }

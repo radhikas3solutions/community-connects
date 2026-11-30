@@ -2,11 +2,13 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { ShareListing } from "@/components/ShareListing";
 import { ButtonLink } from "@/components/ui/Button";
 import { Container } from "@/components/ui/Container";
 import { getDictionary, getLang } from "@/i18n/server";
 import { getProduct, getVendor } from "@/lib/api";
 import { SITE_URL } from "@/lib/env";
+import { productShareText, productShareUrl, shareLabels } from "@/lib/share";
 import { money, productDescription, productPrice, productTitle, vendorName } from "@/lib/shop";
 import { getSession } from "@/lib/supabase/server";
 import type { InquiryKind, Product } from "@/lib/types";
@@ -150,6 +152,16 @@ export default async function ProductPage({ params }: { params: Params }) {
             size="sm"
             whatsappText={s.whatsappAbout(title, price, `${SITE_URL}/marketplace/${vendor.slug}/${p.id}`)}
           />
+
+          {isPublic && (
+            <ShareListing
+              text={productShareText(p, lang)}
+              url={productShareUrl(p, lang)}
+              imageUrl={cover?.url}
+              fileName={`${vendor.slug}-${p.id.slice(0, 8)}`}
+              labels={shareLabels(t, t.detail.share)}
+            />
+          )}
 
           {isPublic && (
             <InquiryForm

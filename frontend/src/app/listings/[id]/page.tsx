@@ -8,7 +8,7 @@ import { ShareListing } from "@/components/ShareListing";
 import { getDictionary, getLang } from "@/i18n/server";
 import { getListing } from "@/lib/api";
 import { formatPrice, localized } from "@/lib/format";
-import { listingCoverUrl, listingShareText, listingShareUrl } from "@/lib/share";
+import { listingCoverUrl, listingShareText, listingShareUrl, shareLabels } from "@/lib/share";
 import { getSession } from "@/lib/supabase/server";
 import type { Listing } from "@/lib/types";
 
@@ -177,12 +177,9 @@ export default async function ListingPage({ params }: { params: Params }) {
             <ShareListing
               text={listingShareText(listing, lang)}
               url={listingShareUrl(listing.id, lang)}
-              labels={{
-                title: t.detail.share,
-                whatsapp: t.detail.shareWhatsapp,
-                copy: t.detail.copyLink,
-                copied: t.detail.copied,
-              }}
+              imageUrl={listing.images[0]?.url}
+              fileName={`askmitra-${listing.id.slice(0, 8)}`}
+              labels={shareLabels(t, t.detail.share)}
             />
           )}
 

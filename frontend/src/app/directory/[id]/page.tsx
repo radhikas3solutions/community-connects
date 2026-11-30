@@ -15,7 +15,7 @@ import {
   telHref,
   whatsappChatHref,
 } from "@/lib/directory";
-import { businessShareText, businessShareUrl } from "@/lib/share";
+import { businessShareText, businessShareUrl, shareLabels } from "@/lib/share";
 import { getSession } from "@/lib/supabase/server";
 import type { Business, MenuItem } from "@/lib/types";
 
@@ -209,12 +209,7 @@ export default async function BusinessPage({ params }: { params: Params }) {
           <ShareListing
             text={businessShareText(b, lang)}
             url={businessShareUrl(b.id, lang)}
-            labels={{
-              title: d.share,
-              whatsapp: t.detail.shareWhatsapp,
-              copy: t.detail.copyLink,
-              copied: t.detail.copied,
-            }}
+            labels={shareLabels(t, d.share)}
           />
         )}
         {b.can_edit && (
