@@ -46,6 +46,26 @@ export function Header({ t, lang, signedIn }: { t: Dictionary; lang: Language; s
           )}
         </div>
       </Container>
+
+      <nav
+        aria-label="Main (mobile)"
+        className="border-t border-line md:hidden"
+      >
+        <Container className="flex gap-1 overflow-x-auto py-1.5 text-sm font-medium whitespace-nowrap">
+          <Link href="/listings" className="rounded-full px-3 py-1.5 hover:bg-brand-50">
+            {t.nav.browse}
+          </Link>
+          <Link href="/marketplace" className="rounded-full px-3 py-1.5 hover:bg-brand-50">
+            {t.nav.shop}
+          </Link>
+          <Link href="/directory" className="rounded-full px-3 py-1.5 hover:bg-brand-50">
+            {t.nav.directory}
+          </Link>
+          <Link href="/ask" className="rounded-full px-3 py-1.5 hover:bg-brand-50">
+            ✨ {t.nav.ask}
+          </Link>
+        </Container>
+      </nav>
     </header>
   );
 }

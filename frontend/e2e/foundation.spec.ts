@@ -8,6 +8,14 @@ test.describe("UI foundation", () => {
     await expect(page.getByRole("link", { name: "Browse classifieds" })).toBeVisible();
   });
 
+  test("header links to the marketplace on every screen size", async ({ page }) => {
+    await page.goto("/");
+    const link = page.locator("header").getByRole("link", { name: "Marketplace", exact: true });
+    await expect(link).toBeVisible();
+    await link.click();
+    await expect(page).toHaveURL(/\/marketplace$/);
+  });
+
   test("language toggle switches UI to Telugu and persists", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("button", { name: "తెలుగు" }).click();
