@@ -85,7 +85,7 @@ export default async function ListingsPage({ searchParams }: { searchParams: Sea
       </nav>
 
       {cats.data.length > 0 && (
-        <ScrollRow as="nav" aria-label="Categories" className="mb-6 flex gap-2 pb-2">
+        <ScrollRow as="nav" aria-label="Categories" className="mb-6 flex gap-2 pb-2 md:flex-wrap">
           {cats.data.map((c) => {
             const active = params.category === c.slug;
             return (
