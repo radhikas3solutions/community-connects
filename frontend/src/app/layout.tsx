@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { AskWidget } from "@/components/AskWidget";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
+import { RegisterServiceWorker } from "@/components/RegisterServiceWorker";
 import { getDictionary } from "@/i18n/server";
 import { SITE_URL } from "@/lib/env";
 import { getSession } from "@/lib/supabase/server";
@@ -17,12 +18,34 @@ const telugu = Noto_Sans_Telugu({
   display: "swap",
 });
 
+/** iPhone launch screens (portrait), generated from the app icon into /public/splash. */
+const SPLASH = [
+  { w: 440, h: 956, dpr: 3 },
+  { w: 430, h: 932, dpr: 3 },
+  { w: 402, h: 874, dpr: 3 },
+  { w: 393, h: 852, dpr: 3 },
+  { w: 428, h: 926, dpr: 3 },
+  { w: 390, h: 844, dpr: 3 },
+  { w: 375, h: 812, dpr: 3 },
+  { w: 414, h: 896, dpr: 3 },
+  { w: 414, h: 896, dpr: 2 },
+  { w: 375, h: 667, dpr: 2 },
+];
+
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: { default: "AskMitra · Northern Virginia", template: "%s · AskMitra" },
   description:
     "Buy, sell and give away items, find local Indian & Telugu businesses, deals, jobs, movies and events in Northern Virginia.",
-  appleWebApp: { capable: true, title: "AskMitra", statusBarStyle: "default" },
+  appleWebApp: {
+    capable: true,
+    title: "AskMitra",
+    statusBarStyle: "default",
+    startupImage: SPLASH.map(({ w, h, dpr }) => ({
+      url: `/splash/iphone-${w * dpr}x${h * dpr}.png`,
+      media: `(device-width: ${w}px) and (device-height: ${h}px) and (-webkit-device-pixel-ratio: ${dpr}) and (orientation: portrait)`,
+    })),
+  },
   openGraph: { type: "website", siteName: "AskMitra", locale: "en_US", alternateLocale: ["te_IN"] },
 };
 
@@ -45,6 +68,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         </main>
         <Footer t={t} />
         <AskWidget lang={lang} t={t.ask} signedIn={Boolean(session)} />
+        <RegisterServiceWorker />
       </body>
     </html>
   );

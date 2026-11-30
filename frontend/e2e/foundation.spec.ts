@@ -16,6 +16,17 @@ test.describe("UI foundation", () => {
     await expect(page).toHaveURL(/\/marketplace$/);
   });
 
+  test("get-the-app page explains how to install on iPhone and Android", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("link", { name: /Get the app/ }).click();
+    await expect(page).toHaveURL(/\/app$/);
+    await expect(page.getByRole("heading", { level: 1, name: "Get the AskMitra app" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 2, name: /iPhone/ })).toBeVisible();
+    const manifest = await page.request.get("/manifest.webmanifest");
+    expect((await manifest.json()).display).toBe("standalone");
+    expect((await page.request.get("/offline.html")).ok()).toBe(true);
+  });
+
   test("language toggle switches UI to Telugu and persists", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("button", { name: "తెలుగు" }).click();
