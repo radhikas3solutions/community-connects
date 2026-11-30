@@ -12,12 +12,24 @@ const digits = (phone: string) => phone.replace(/\D/g, "");
 /** `tel:` link; keeps a leading + for international numbers. */
 export const telHref = (phone: string) => `tel:${phone.trim().startsWith("+") ? "+" : ""}${digits(phone)}`;
 
-/** wa.me needs the full international number; bare 10-digit numbers are taken as US (+1). */
-/** WhatsApp chat link; `text` pre-fills the customer's first message. */
-export function whatsappChatHref(phone: string, text?: string) {
-  const d = digits(phone);
-  return `https://wa.me/${d.length === 10 ? `1${d}` : d}${text ? `?text=${encodeURIComponent(text)}` : ""}`;
+/**
+ * WhatsApp link that opens WhatsApp with `text` ready to send, to `phone` or (without one) to
+ * the chat picker, where people can tick several chats and groups. Uses api.whatsapp.com rather
+ * than wa.me: wa.me's redirect turns newer emoji (🥻, 🆓) into "�".
+ * Needs the full international number; bare 10-digit numbers are taken as US (+1).
+ */
+export function whatsappSendHref({ phone, text }: { phone?: string; text?: string }) {
+  const params = new URLSearchParams();
+  if (phone) {
+    const d = digits(phone);
+    params.set("phone", d.length === 10 ? `1${d}` : d);
+  }
+  if (text) params.set("text", text);
+  return `https://api.whatsapp.com/send?${params.toString().replace(/\+/g, "%20")}`;
 }
+
+/** WhatsApp chat link; `text` pre-fills the customer's first message. */
+export const whatsappChatHref = (phone: string, text?: string) => whatsappSendHref({ phone, text });
 
 /** Google Maps search for a business's street address; null for individuals / no address. */
 export function directionsHref(b: Business) {

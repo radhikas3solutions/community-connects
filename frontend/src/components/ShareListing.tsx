@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { buttonClass } from "@/components/ui/Button";
+import { whatsappSendHref } from "@/lib/directory";
 
 export interface ShareLabels {
   title: string;
@@ -123,7 +124,7 @@ export function ShareListing({
       <p className="text-sm font-semibold">{labels.title}</p>
       <div className="flex flex-wrap gap-2">
         <a
-          href={`https://wa.me/?text=${encodeURIComponent(text)}`}
+          href={whatsappSendHref({ text })}
           target="_blank"
           rel="noopener noreferrer"
           className={buttonClass("primary", "md", "bg-[#25D366] text-[#073b1d] hover:bg-[#1ebe5a]")}
