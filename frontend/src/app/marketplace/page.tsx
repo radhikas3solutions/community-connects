@@ -7,6 +7,7 @@ import { Container } from "@/components/ui/Container";
 import { getDictionary } from "@/i18n/server";
 import { getCategories, searchProducts, searchVendors } from "@/lib/api";
 import { vendorName } from "@/lib/shop";
+import { ScrollRow } from "@/components/ScrollRow";
 
 export const metadata: Metadata = {
   title: "Marketplace",
@@ -127,7 +128,7 @@ export default async function ShopPage({ searchParams }: { searchParams: SearchP
           <h2 id="shops-heading" className="mb-3 text-xl font-bold" lang={lang}>
             {s.shops}
           </h2>
-          <ul className="flex gap-3 overflow-x-auto pb-2">
+          <ScrollRow as="ul" className="flex gap-3 pb-2">
             {shops.data.items.map((v) => (
               <li key={v.id} className="shrink-0">
                 <Link
@@ -150,7 +151,7 @@ export default async function ShopPage({ searchParams }: { searchParams: SearchP
                 </Link>
               </li>
             ))}
-          </ul>
+          </ScrollRow>
         </section>
       )}
 

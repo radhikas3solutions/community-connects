@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { Container } from "@/components/ui/Container";
 import { getDictionary } from "@/i18n/server";
 import { getCategories, searchListings, searchProducts } from "@/lib/api";
+import { ScrollRow } from "@/components/ScrollRow";
 
 export const metadata: Metadata = { title: "Classifieds" };
 
@@ -84,7 +85,7 @@ export default async function ListingsPage({ searchParams }: { searchParams: Sea
       </nav>
 
       {cats.data.length > 0 && (
-        <nav aria-label="Categories" className="mb-6 flex gap-2 overflow-x-auto pb-2">
+        <ScrollRow as="nav" aria-label="Categories" className="mb-6 flex gap-2 pb-2 md:flex-wrap">
           {cats.data.map((c) => {
             const active = params.category === c.slug;
             return (
@@ -101,7 +102,7 @@ export default async function ListingsPage({ searchParams }: { searchParams: Sea
               </Link>
             );
           })}
-        </nav>
+        </ScrollRow>
       )}
 
       {shopHits && shopHits.items.length > 0 && (
