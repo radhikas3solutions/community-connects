@@ -4,7 +4,9 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import type { Dictionary } from "@/i18n/dictionaries";
+import { PlaceSearch } from "@/components/PlaceSearch";
 import { BrowserApiError, browserApi } from "@/lib/browser-api";
+import { countryName, countryOptions, type Place } from "@/lib/geo";
 import type { Category, Language, Vendor } from "@/lib/types";
 import { Field, inputClass as input } from "./Field";
 
@@ -21,8 +23,12 @@ const TEXT_FIELDS = [
   "website",
   "instagram",
   "facebook",
+  "address_line1",
+  "address_line2",
   "city",
+  "region",
   "zip_code",
+  "country",
   "service_area",
   "policies",
 ] as const;
@@ -50,10 +56,28 @@ export function StorefrontForm({ vendor, categories, lang, t }: Props) {
     offers_delivery: vendor?.offers_delivery ?? false,
     offers_shipping: vendor?.offers_shipping ?? false,
   });
+  const [showExact, setShowExact] = useState(vendor?.show_exact_address ?? true);
+  const [found, setFound] = useState<string | null>(vendor?.formatted_address ?? null);
+  const countries = countryOptions(lang === "te" ? "te" : "en");
   const [categoryId, setCategoryId] = useState(vendor?.category ? String(vendor.category.id) : "");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
-  const set = (key: TextField) => (e: { target: { value: string } }) => setF((prev) => ({ ...prev, [key]: e.target.value }));
+  const set = (key: TextField) => (e: { target: { value: string } }) => {
+    if (["address_line1", "city", "region", "zip_code", "country"].includes(key)) setFound(null);
+    setF((prev) => ({ ...prev, [key]: e.target.value }));
+  };
+
+  function pickAddress(p: Place) {
+    setF((prev) => ({
+      ...prev,
+      address_line1: p.line1 || prev.address_line1,
+      city: p.city || prev.city,
+      region: p.region,
+      zip_code: p.postcode || prev.zip_code,
+      country: p.country || prev.country,
+    }));
+    setFound(p.label);
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -62,6 +86,7 @@ export function StorefrontForm({ vendor, categories, lang, t }: Props) {
     const body: Record<string, unknown> = {
       ...Object.fromEntries(TEXT_FIELDS.map((k) => [k, orNull(f[k])])),
       ...flags,
+      show_exact_address: showExact,
       category_id: categoryId ? Number(categoryId) : null,
     };
     if (body.slug) body.slug = String(body.slug).toLowerCase();
@@ -77,7 +102,7 @@ export function StorefrontForm({ vendor, categories, lang, t }: Props) {
         router.refresh();
       }
     } catch (err) {
-      const text = err instanceof BrowserApiError && err.status !== 422 && err.message ? err.message : t.error;
+      const text = err instanceof BrowserApiError && err.status !== 401 && err.message ? err.message : t.error;
       setMessage({ kind: "error", text });
     } finally {
       setBusy(false);
@@ -93,6 +118,14 @@ export function StorefrontForm({ vendor, categories, lang, t }: Props) {
 
   return (
     <form onSubmit={submit} className="mt-6 space-y-5" lang={lang}>
+      {vendor && !vendor.address_verified && (
+        <p role="alert" className="rounded-xl border border-accent-400 bg-accent-100 p-3 text-sm font-medium">
+          📍 {t.addressMissing}{" "}
+          <a href="#address" className="underline">
+            {t.address} ↓
+          </a>
+        </p>
+      )}
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label={t.name} htmlFor="name">
           {text("name", { required: true, minLength: 2, maxLength: 120 })}
@@ -149,17 +182,71 @@ export function StorefrontForm({ vendor, categories, lang, t }: Props) {
         </div>
       </fieldset>
 
-      <div className="grid gap-4 sm:grid-cols-3">
-        <Field label={t.city} htmlFor="city">
-          {text("city", { maxLength: 80 })}
-        </Field>
-        <Field label={t.zip} htmlFor="zip_code">
-          {text("zip_code", { inputMode: "numeric", pattern: "\\d{5}(-\\d{4})?" })}
-        </Field>
+      <fieldset id="address" className="scroll-mt-24 space-y-4 rounded-[var(--radius-card)] border border-line p-4">
+        <legend className="px-1 font-semibold">📍 {t.address}</legend>
+        <p className="text-xs text-muted">{t.addressHelp}</p>
+        <PlaceSearch
+          id="address-search"
+          kind="address"
+          label={t.addressSearch}
+          placeholder={t.addressHint}
+          noMatches={t.noMatches}
+          lang={lang}
+          onPick={pickAddress}
+        />
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label={t.addressLine1} htmlFor="address_line1">
+            {text("address_line1", { required: true, maxLength: 200, autoComplete: "address-line1" })}
+          </Field>
+          <Field label={t.addressLine2} htmlFor="address_line2">
+            {text("address_line2", { maxLength: 200, autoComplete: "address-line2" })}
+          </Field>
+          <Field label={t.city} htmlFor="city">
+            {text("city", { required: true, maxLength: 80, autoComplete: "address-level2" })}
+          </Field>
+          <Field label={t.region} htmlFor="region">
+            {text("region", { maxLength: 80, autoComplete: "address-level1" })}
+          </Field>
+          <Field label={t.zip} htmlFor="zip_code">
+            {text("zip_code", { maxLength: 16, pattern: "[A-Za-z0-9][A-Za-z0-9 \\-]{1,14}", autoComplete: "postal-code" })}
+          </Field>
+          <Field label={t.country} htmlFor="country">
+            <select
+              id="country"
+              required
+              value={f.country}
+              onChange={set("country")}
+              autoComplete="country"
+              className={input}
+            >
+              <option value="">{t.pickCountry}</option>
+              {f.country && !countries.some((c) => c.code === f.country) && (
+                <option value={f.country}>{countryName(f.country)}</option>
+              )}
+              {countries.map((c) => (
+                <option key={c.code} value={c.code}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+        </div>
+        {found && (
+          <p role="status" className="text-sm text-brand-700">
+            ✓ {t.addressFound} {found}
+          </p>
+        )}
+        <label className="flex items-start gap-2 text-sm">
+          <input type="checkbox" checked={showExact} onChange={(e) => setShowExact(e.target.checked)} className="mt-0.5 size-4" />
+          <span>
+            {t.showExact}
+            <span className="block text-xs text-muted">{t.showExactHelp}</span>
+          </span>
+        </label>
         <Field label={t.serviceArea} htmlFor="service_area">
-          {text("service_area", { maxLength: 200, placeholder: "Ashburn, Sterling, Herndon" })}
+          {text("service_area", { maxLength: 200 })}
         </Field>
-      </div>
+      </fieldset>
       <div className="flex flex-wrap gap-4">
         {FLAGS.map((k) => (
           <label key={k} className="flex items-center gap-2 text-sm">

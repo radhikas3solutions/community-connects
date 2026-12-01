@@ -35,7 +35,14 @@ export async function browserApi<T>(path: string, init: RequestInit = {}): Promi
     if (detail && typeof detail === "object" && "code" in detail) {
       throw new BrowserApiError(res.status, detail.code, detail.message);
     }
-    const message = typeof detail === "string" ? detail : res.statusText;
+    // FastAPI validation errors are a list; show the first one's message ("Value error, …" trimmed).
+    const first = Array.isArray(detail) ? (detail[0] as { msg?: unknown } | undefined)?.msg : undefined;
+    const message =
+      typeof detail === "string"
+        ? detail
+        : typeof first === "string"
+          ? first.replace(/^Value error, /, "")
+          : res.statusText;
     throw new BrowserApiError(res.status, res.status === 429 ? "rate_limited" : "error", message);
   }
   return res.status === 204 ? (undefined as T) : ((await res.json()) as T);

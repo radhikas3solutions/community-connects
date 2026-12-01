@@ -43,5 +43,28 @@ def test_owner_cannot_set_moderation_status() -> None:
 
 def test_profile_zip_validation() -> None:
     assert ProfileUpdate(zip_code="22030").zip_code == "22030"
+    # Postcodes from anywhere: UK, Canada, India.
+    for code in ("SW1A 1AA", "K1A 0B1", "500032"):
+        assert ProfileUpdate(zip_code=code).zip_code == code
+    for bad in ("#####", "1", "-2030"):
+        with pytest.raises(ValidationError):
+            ProfileUpdate(zip_code=bad)
+
+
+def test_country_codes() -> None:
+    assert ProfileUpdate(country="in").country == "IN"
+    assert ListingUpdate(country=" gb ").country == "GB"
+    for bad in ("IND", "1A", "U"):
+        with pytest.raises(ValidationError):
+            ProfileUpdate(country=bad)
+
+
+def test_listing_currency() -> None:
+    listing = ListingCreate(listing_type=ListingType.SELL, title_en="Sofa", price_cents=5000)
+    assert listing.currency == "USD"
+    inr = ListingCreate(
+        listing_type=ListingType.SELL, title_en="Sofa", price_cents=900_000_00, currency="inr"
+    )
+    assert inr.currency == "INR"
     with pytest.raises(ValidationError):
-        ProfileUpdate(zip_code="ABCDE")
+        ListingCreate(listing_type=ListingType.SELL, title_en="Sofa", price_cents=1, currency="US")

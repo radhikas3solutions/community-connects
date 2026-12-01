@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from app.core.phone import normalize_phone
 from app.models.enums import Language, UserRole
-from app.schemas.common import ORMModel
+from app.schemas.common import POSTCODE_PATTERN, ORMModel, country_code
 
 
 class ProfileOut(ORMModel):
@@ -21,6 +21,7 @@ class ProfileOut(ORMModel):
     role: UserRole
     city: str | None
     zip_code: str | None
+    country: str | None = None
     whatsapp_opt_in: bool
     created_at: datetime
 
@@ -54,7 +55,13 @@ class ProfileUpdate(BaseModel):
     whatsapp: str | None = Field(default=None, max_length=32)
     whatsapp_opt_in: bool | None = None
     city: str | None = Field(default=None, max_length=80)
-    zip_code: str | None = Field(default=None, pattern=r"^\d{5}(-\d{4})?$")
+    zip_code: str | None = Field(default=None, pattern=POSTCODE_PATTERN)
+    country: str | None = Field(default=None, pattern=r"^[A-Z]{2}$")  # ISO 3166-1 alpha-2
+
+    @field_validator("country", mode="before")
+    @classmethod
+    def _country(cls, v: object) -> object:
+        return country_code(v)
 
     @field_validator("phone", "whatsapp")
     @classmethod

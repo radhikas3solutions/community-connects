@@ -1,14 +1,22 @@
 import uuid
 from datetime import datetime
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.models.enums import ItemCondition, Language, ListingStatus, ListingType
 from app.schemas.category import CategoryOut
-from app.schemas.common import GeoPoint, ORMModel
+from app.schemas.common import (
+    CURRENCY_PATTERN,
+    POSTCODE_PATTERN,
+    GeoPoint,
+    ORMModel,
+    country_code,
+    currency_code,
+)
 from app.schemas.profile import PublicProfileOut
 
-MAX_PRICE_CENTS = 10_000_000_00  # $10M sanity cap
+# A sanity cap in the currency's smallest unit ($10M, or 10M INR / JPY).
+MAX_PRICE_CENTS = 1_000_000_000
 
 
 class ListingBase(BaseModel):
@@ -20,13 +28,27 @@ class ListingBase(BaseModel):
     description_te: str | None = Field(default=None, max_length=10000)
     price_cents: int | None = Field(default=None, ge=0, le=MAX_PRICE_CENTS)
     is_negotiable: bool = False
+    currency: str | None = Field(default=None, pattern=CURRENCY_PATTERN)  # ISO 4217
     city: str | None = Field(default=None, max_length=80)
-    zip_code: str | None = Field(default=None, pattern=r"^\d{5}(-\d{4})?$")
+    zip_code: str | None = Field(default=None, pattern=POSTCODE_PATTERN)
+    country: str | None = Field(default=None, pattern=r"^[A-Z]{2}$")  # ISO 3166-1 alpha-2
+    # Rounded to about 1 km before it's stored (the seller's home stays private).
     location: GeoPoint | None = None
+
+    @field_validator("country", mode="before")
+    @classmethod
+    def _country(cls, v: object) -> object:
+        return country_code(v)
+
+    @field_validator("currency", mode="before")
+    @classmethod
+    def _currency(cls, v: object) -> object:
+        return currency_code(v)
 
 
 class ListingCreate(ListingBase):
     listing_type: ListingType
+    currency: str = Field(default="USD", pattern=CURRENCY_PATTERN)
     source_language: Language = Language.EN
 
     @model_validator(mode="after")
@@ -76,6 +98,7 @@ class ListingOut(ORMModel):
     is_negotiable: bool
     city: str | None
     zip_code: str | None
+    country: str | None = None
     # Populated from the query's lat/lng columns, not from the raw PostGIS value on the model.
     location: GeoPoint | None = Field(default=None, validation_alias="_computed_location")
     distance_km: float | None = None

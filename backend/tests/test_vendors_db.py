@@ -8,10 +8,11 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select, update
 
-from app.api.deps import get_mailer, get_storage
+from app.api.deps import get_geocoder, get_mailer, get_storage
 from app.db.session import get_sessionmaker
-from app.models import Category, Profile
+from app.models import Category, Profile, Vendor
 from app.models.enums import UserRole
+from app.services.geocode import FakeGeocoder
 from app.services.mailer import FakeMailer
 from app.services.storage import InMemoryStorage
 from tests.conftest import auth_header, make_token
@@ -59,7 +60,9 @@ def _shop(**overrides) -> dict:
         "category_id": _category_id("shop-clothing"),
         "tagline": "Handloom sarees from Pochampally",
         "whatsapp": "+1 703 555 0142",
+        "address_line1": "44050 Ashburn Plaza",
         "city": "Ashburn",
+        "country": "US",
         "instagram": "@lakshmi_silks",
         **overrides,
     }
@@ -406,3 +409,140 @@ def test_inquiry_without_email_setup_still_works(client: TestClient) -> None:
     _approve(client, staff, shop["id"])
     r = client.post(f"{V}/{shop['id']}/inquiries", json={"message": "Hi"}, headers=buyer)
     assert r.status_code == 201, r.text
+
+
+# ---------------------------------------------------------------- street addresses and the map
+
+
+def _use_geocoder(client: TestClient, geocoder: FakeGeocoder) -> FakeGeocoder:
+    client.app.dependency_overrides[get_geocoder] = lambda: geocoder  # type: ignore[attr-defined]
+    return geocoder
+
+
+def test_shop_needs_a_street_address(client: TestClient) -> None:
+    owner = _user(client)
+    for missing in ("address_line1", "city", "country"):
+        assert client.post(V, json=_shop(**{missing: None}), headers=owner).status_code == 422
+    assert client.get(f"{V}/mine", headers=owner).json() == []
+
+
+def test_address_is_geocoded(client: TestClient) -> None:
+    geocoder = _use_geocoder(client, FakeGeocoder((17.4239, 78.4738)))
+    owner = _user(client)
+    shop = _create_shop(
+        client,
+        owner,
+        address_line1="8-2-293, Road No. 36",
+        address_line2="Jubilee Hills",
+        city="Hyderabad",
+        country="in",
+        phone="+91 77023 45678",  # any country's number
+    )
+    assert shop["phone"] == "+91 77023 45678"
+    assert shop["country"] == "IN" and shop["address_verified"] is True
+    assert shop["location"] == {"lat": 17.4239, "lng": 78.4738}
+    assert shop["address_line1"] == "8-2-293, Road No. 36"  # kept as typed
+    assert shop["zip_code"] == "20147"  # a blank postcode is filled from the match
+    assert shop["formatted_address"].startswith("8-2-293")
+    assert shop["show_exact_address"] is True
+    [query] = geocoder.calls
+    assert (query.line2, query.city, query.country) == ("Jubilee Hills", "Hyderabad", "IN")
+
+
+def test_unknown_address_is_rejected(client: TestClient) -> None:
+    _use_geocoder(client, FakeGeocoder(unknown={"1 Nowhere Lane"}))
+    owner = _user(client)
+    r = client.post(V, json=_shop(address_line1="1 Nowhere Lane"), headers=owner)
+    assert r.status_code == 422
+    assert r.json()["detail"] == (
+        "We couldn't find that address. Check the street, city and postcode."
+    )
+    shop = _create_shop(client, owner)
+    r = client.patch(f"{V}/{shop['id']}", json={"address_line1": "1 Nowhere Lane"}, headers=owner)
+    assert r.status_code == 422
+    _use_geocoder(client, FakeGeocoder(unavailable=True))
+    r = client.post(V, json=_shop(), headers=owner)
+    assert r.status_code == 503 and "try again" in r.json()["detail"]
+
+
+def test_old_shop_must_add_an_address(client: TestClient) -> None:
+    owner, staff = _user(client), _user(client, UserRole.MODERATOR)
+    shop = _create_shop(client, owner)
+    with get_sessionmaker()() as db:  # a shop from before addresses were required
+        db.execute(
+            update(Vendor)
+            .where(Vendor.id == uuid.UUID(shop["id"]))
+            .values(address_line1=None, country=None, location=None, address_verified_at=None)
+        )
+        db.commit()
+    r = client.patch(f"{V}/{shop['id']}", json={"tagline": "New saris"}, headers=owner)
+    assert r.status_code == 422
+    assert r.json()["detail"] == "Add your shop's street address so buyers can find you on the map"
+    # Moderators can still fix other things.
+    r = client.patch(f"{V}/{shop['id']}", json={"tagline": "Fixed typo"}, headers=staff)
+    assert r.status_code == 200, r.text
+
+    r = client.patch(
+        f"{V}/{shop['id']}",
+        json={"address_line1": "44050 Ashburn Plaza", "country": "US", "tagline": "New saris"},
+        headers=owner,
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["address_verified"] and r.json()["location"] is not None
+    # Clearing the street isn't allowed either.
+    r = client.patch(f"{V}/{shop['id']}", json={"address_line1": None}, headers=owner)
+    assert r.status_code == 422
+
+
+def test_private_address_hidden_from_public(client: TestClient) -> None:
+    _use_geocoder(client, FakeGeocoder((39.04384, -77.48736)))
+    owner, staff, stranger = _user(client), _user(client, UserRole.MODERATOR), _user(client)
+    shop = _create_shop(client, owner, address_line2="Unit 4", show_exact_address=False)
+    _approve(client, staff, shop["id"])
+
+    public = client.get(f"{V}/{shop['slug']}", headers=stranger).json()
+    assert public["show_exact_address"] is False
+    assert public["address_line1"] is None and public["address_line2"] is None
+    assert public["formatted_address"] is None
+    assert public["city"] == "Ashburn" and public["address_verified"] is True
+    assert public["location"] == {"lat": 39.04, "lng": -77.49}  # about 1 km
+    listed = client.get(V, params={"country": "us"}).json()["items"]
+    assert listed[0]["location"] == {"lat": 39.04, "lng": -77.49}
+    assert client.get(V, params={"country": "IN"}).json()["total"] == 0
+
+    mine = client.get(f"{V}/{shop['slug']}", headers=owner).json()
+    assert mine["address_line1"] == "44050 Ashburn Plaza" and mine["address_line2"] == "Unit 4"
+    assert mine["location"] == {"lat": 39.04384, "lng": -77.48736}
+
+    r = client.patch(f"{V}/{shop['id']}", json={"show_exact_address": True}, headers=owner)
+    assert r.status_code == 200
+    public = client.get(f"{V}/{shop['slug']}").json()
+    assert public["address_line1"] == "44050 Ashburn Plaza"
+    assert public["location"] == {"lat": 39.04384, "lng": -77.48736}
+
+
+def test_vendors_near_a_point(client: TestClient) -> None:
+    owner, staff = _user(client), _user(client, UserRole.MODERATOR)
+    _use_geocoder(client, FakeGeocoder((39.0438, -77.4874)))  # Ashburn
+    near = _create_shop(client, owner, name="Ashburn Sarees")
+    _use_geocoder(client, FakeGeocoder((37.5407, -77.4360)))  # Richmond, ~150 km
+    far = _create_shop(client, owner, name="Richmond Sarees")
+    for shop in (near, far):
+        _approve(client, staff, shop["id"])
+
+    fairfax = {"lat": 38.8462, "lng": -77.3064}
+    found = client.get(V, params={**fairfax, "radius_km": 40}).json()
+    assert [v["slug"] for v in found["items"]] == [near["slug"]]
+    nearest = client.get(V, params=fairfax).json()["items"]
+    assert [v["slug"] for v in nearest] == [near["slug"], far["slug"]]
+    assert client.get(V, params={"radius_km": 40}).status_code == 422
+
+
+def test_products_filtered_by_country(client: TestClient) -> None:
+    owner, staff = _user(client), _user(client, UserRole.MODERATOR)
+    shop = _create_shop(client, owner)
+    _approve(client, staff, shop["id"])
+    item = _product(client, owner, shop["id"], currency="inr", price_cents=3_500_000_00)
+    assert item["currency"] == "INR" and item["price_cents"] == 3_500_000_00
+    assert client.get(P, params={"country": "US"}).json()["total"] == 1
+    assert client.get(P, params={"country": "IN"}).json()["total"] == 0

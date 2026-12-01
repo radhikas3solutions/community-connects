@@ -5,7 +5,17 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/Button";
 import type { Dictionary } from "@/i18n/dictionaries";
+import { PlaceSearch } from "@/components/PlaceSearch";
 import { BrowserApiError, browserApi } from "@/lib/browser-api";
+import {
+  currencyForCountry,
+  currencyLabel,
+  currencyOptions,
+  currentPosition,
+  placeAt,
+  type GeoPoint,
+  type Place,
+} from "@/lib/geo";
 import type { Category, ItemCondition, Language, Listing, ListingImage, ListingType } from "@/lib/types";
 
 type Props = {
@@ -59,6 +69,10 @@ export function EditListingForm({ listing, categories, lang, t, conditions, type
     city: listing.city ?? "",
     zip_code: listing.zip_code ?? "",
   });
+  const [location, setLocation] = useState<GeoPoint | null>(listing.location);
+  const [country, setCountry] = useState(listing.country ?? "");
+  const [currency, setCurrency] = useState(listing.currency || "USD");
+  const [locating, setLocating] = useState(false);
   const [negotiable, setNegotiable] = useState(listing.is_negotiable);
   const [images, setImages] = useState<ListingImage[]>(listing.images);
   const [busy, setBusy] = useState<null | "save" | "publish" | "sold" | "delete">(null);
@@ -82,6 +96,9 @@ export function EditListingForm({ listing, categories, lang, t, conditions, type
       is_negotiable: negotiable,
       city: orNull(f.city),
       zip_code: orNull(f.zip_code),
+      country: country || null,
+      location,
+      ...(isSell ? { currency } : {}),
     };
   }
 
@@ -113,6 +130,29 @@ export function EditListingForm({ listing, categories, lang, t, conditions, type
     } finally {
       setBusy(null);
     }
+  }
+
+  function applyPlace(p: Place) {
+    setLocation(p.point);
+    setF((prev) => ({ ...prev, city: p.city || prev.city, zip_code: p.postcode || prev.zip_code }));
+    if (p.country) {
+      setCountry(p.country);
+      // A new price is in the local currency unless the seller already picked one.
+      if (listing.price_cents == null && currency === listing.currency) setCurrency(currencyForCountry(p.country));
+    }
+  }
+
+  async function locateMe() {
+    setLocating(true);
+    setMessage(null);
+    const here = await currentPosition();
+    if (!here) {
+      setLocating(false);
+      return setMessage({ kind: "error", text: t.noLocation });
+    }
+    const place = await placeAt(here, lang);
+    setLocating(false);
+    applyPlace(place ?? { key: "here", label: "", line1: "", city: "", region: "", postcode: "", country: "", countryName: "", type: "", point: here });
   }
 
   async function deletePhoto(imageId: string) {
@@ -235,6 +275,7 @@ export function EditListingForm({ listing, categories, lang, t, conditions, type
 
         {isSell ? (
           <div>
+            <div className="grid grid-cols-[1fr_9rem] gap-3">
             <Field label={t.price} htmlFor="price">
               <input
                 id="price"
@@ -247,6 +288,16 @@ export function EditListingForm({ listing, categories, lang, t, conditions, type
                 className={input}
               />
             </Field>
+            <Field label={t.currency} htmlFor="currency">
+              <select id="currency" value={currency} onChange={(e) => setCurrency(e.target.value)} className={input}>
+                {currencyOptions(currency, country).map((c) => (
+                  <option key={c} value={c}>
+                    {currencyLabel(c, lang === "te" ? "te" : "en")}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            </div>
             {listing.ai_price_low_cents != null && listing.ai_price_high_cents != null && (
               <p className="mt-1 text-xs text-muted">
                 ✨ {t.aiPriceRange} {usd(listing.ai_price_low_cents)} to {usd(listing.ai_price_high_cents)}
@@ -267,21 +318,37 @@ export function EditListingForm({ listing, categories, lang, t, conditions, type
           </p>
         )}
 
-        <div className="grid grid-cols-[1fr_8rem] gap-3">
-          <Field label={t.city} htmlFor="city">
-            <input id="city" value={f.city} onChange={set("city")} maxLength={80} className={input} />
-          </Field>
-          <Field label={t.zip} htmlFor="zip">
-            <input
-              id="zip"
-              value={f.zip_code}
-              onChange={set("zip_code")}
-              inputMode="numeric"
-              pattern="\d{5}(-\d{4})?"
-              className={input}
+        <fieldset className="space-y-3 rounded-xl border border-line p-4 sm:col-span-2">
+          <legend className="px-1 font-semibold">📍 {t.location}</legend>
+          <p className="text-xs text-muted">{t.locationHelp}</p>
+          <div className="flex flex-wrap items-end gap-3">
+            <PlaceSearch
+              id="area"
+              kind="area"
+              label={t.areaSearch}
+              placeholder={t.areaHint}
+              noMatches={t.noPlaces}
+              near={location}
+              lang={lang}
+              onPick={applyPlace}
+              className="min-w-60 flex-1"
             />
-          </Field>
-        </div>
+            <Button type="button" variant="secondary" onClick={locateMe} disabled={locating}>
+              {locating ? t.locating : t.useMyLocation}
+            </Button>
+          </div>
+          <div className="grid grid-cols-[1fr_9rem] gap-3">
+            <Field label={t.city} htmlFor="city">
+              <input id="city" value={f.city} onChange={set("city")} maxLength={80} className={input} />
+            </Field>
+            <Field label={t.zip} htmlFor="zip">
+              <input id="zip" value={f.zip_code} onChange={set("zip_code")} maxLength={16} className={input} />
+            </Field>
+          </div>
+          <p role="status" className="text-sm text-muted">
+            {location ? `✓ ${t.onMap} ${f.city || `${location.lat.toFixed(2)}, ${location.lng.toFixed(2)}`}` : t.notOnMap}
+          </p>
+        </fieldset>
       </div>
 
       {message && (

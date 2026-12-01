@@ -35,6 +35,7 @@ export default async function EditProductPage({ params }: { params: Promise<{ id
       <ProductForm
         key={product.updated_at + product.images.length}
         vendorId={vendor.id}
+        vendorCountry={vendor.country}
         product={product}
         categories={cats.data}
         defaultKind={product.kind}

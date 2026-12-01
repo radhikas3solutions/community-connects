@@ -30,6 +30,7 @@ class Profile(TimestampMixin, Base):
         str_enum(UserRole, "user_role"), default=UserRole.USER, server_default=UserRole.USER.value
     )
     city: Mapped[str | None] = mapped_column(String(80))
-    zip_code: Mapped[str | None] = mapped_column(String(10))
+    zip_code: Mapped[str | None] = mapped_column(String(16))
+    country: Mapped[str | None] = mapped_column(String(2))  # ISO 3166-1 alpha-2
     location = mapped_column(Geography(geometry_type="POINT", srid=4326), nullable=True)
     is_banned: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")

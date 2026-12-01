@@ -38,6 +38,7 @@ class Listing(TimestampMixin, Base):
         ),
         CheckConstraint("title_en IS NOT NULL OR title_te IS NOT NULL", name="has_title"),
         Index("ix_listings_status_created", "status", "created_at"),
+        Index("ix_listings_country", "country"),
         Index("ix_listings_search_vector", "search_vector", postgresql_using="gin"),
         *(
             Index(
@@ -82,7 +83,8 @@ class Listing(TimestampMixin, Base):
     is_negotiable: Mapped[bool] = mapped_column(default=False, server_default="false")
 
     city: Mapped[str | None] = mapped_column(String(80))
-    zip_code: Mapped[str | None] = mapped_column(String(10))
+    zip_code: Mapped[str | None] = mapped_column(String(16))
+    country: Mapped[str | None] = mapped_column(String(2))  # ISO 3166-1 alpha-2
     # Approximate (privacy-fuzzed) pickup location; GIST index created in migration.
     location = mapped_column(Geography(geometry_type="POINT", srid=4326, spatial_index=True))
 

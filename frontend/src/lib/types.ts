@@ -62,6 +62,7 @@ export interface Listing {
   is_negotiable: boolean;
   city: string | null;
   zip_code: string | null;
+  country: string | null;
   location: { lat: number; lng: number } | null;
   distance_km: number | null;
   images: ListingImage[];
@@ -82,7 +83,7 @@ export interface Page<T> {
 }
 
 /** Error body from the API: `detail` is a string, or `{code, message}` on photo/AI routes. */
-export type ApiErrorDetail = string | { code: string; message: string };
+export type ApiErrorDetail = string | { code: string; message: string } | { msg?: string }[];
 
 export type EntryKind = "business" | "individual";
 export type DirectoryStatus = "pending_review" | "active" | "rejected" | "removed";
@@ -145,9 +146,12 @@ export interface VendorSummary {
   name: string;
   name_te: string | null;
   city: string | null;
+  country: string | null;
   is_verified: boolean;
   /** Signed, expiring URL. */
   logo_url: string | null;
+  /** Exact, or rounded to about 1 km when the shop shows its area only. */
+  location: { lat: number; lng: number } | null;
 }
 
 export interface Vendor extends VendorSummary {
@@ -163,6 +167,14 @@ export interface Vendor extends VendorSummary {
   instagram: string | null;
   facebook: string | null;
   zip_code: string | null;
+  /** Hidden from shoppers when the shop shows its area only. */
+  address_line1: string | null;
+  address_line2: string | null;
+  region: string | null;
+  formatted_address: string | null;
+  show_exact_address: boolean;
+  /** The address was found on the map. Shops without one must add it before saving other changes. */
+  address_verified: boolean;
   service_area: string | null;
   offers_pickup: boolean;
   offers_delivery: boolean;
@@ -365,4 +377,38 @@ export interface InboxTemplate {
   status: string;
   body: string | null;
   param_count: number;
+}
+
+// ---------------------------------------------------------------- map
+
+export interface ListingPin {
+  id: string;
+  title_en: string | null;
+  title_te: string | null;
+  price_cents: number | null;
+  currency: string;
+  listing_type: ListingType;
+  city: string | null;
+  lat: number;
+  lng: number;
+  image_url: string | null;
+}
+
+export interface VendorPin {
+  slug: string;
+  name: string;
+  name_te: string | null;
+  city: string | null;
+  country: string | null;
+  category_slug: string | null;
+  is_verified: boolean;
+  lat: number;
+  lng: number;
+  logo_url: string | null;
+}
+
+export interface MapPins {
+  listings: ListingPin[];
+  vendors: VendorPin[];
+  truncated: boolean;
 }
