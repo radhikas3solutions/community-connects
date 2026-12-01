@@ -225,14 +225,14 @@ def test_business_edit_updates_point(db_client: TestClient) -> None:
 
 
 def _business(db, name: str, **values: object) -> Business:  # type: ignore[no-untyped-def]
-    business = Business(
-        kind=EntryKind.BUSINESS,
-        status=DirectoryStatus.ACTIVE,
-        name=name,
-        phone="703-555-0110",
-        languages=[],
+    fields: dict[str, object] = {
+        "kind": EntryKind.BUSINESS,
+        "status": DirectoryStatus.ACTIVE,
+        "phone": "703-555-0110",
+        "languages": [],
         **values,
-    )
+    }
+    business = Business(name=name, **fields)
     db.add(business)
     return business
 
