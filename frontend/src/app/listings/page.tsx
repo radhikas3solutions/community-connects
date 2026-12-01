@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { Container } from "@/components/ui/Container";
 import { getDictionary } from "@/i18n/server";
 import { getCategories, searchListings, searchProducts } from "@/lib/api";
+import { getViewerArea } from "@/lib/near";
 import { ScrollRow } from "@/components/ScrollRow";
 
 export const metadata: Metadata = { title: "Classifieds" };
@@ -20,9 +21,22 @@ export default async function ListingsPage({ searchParams }: { searchParams: Sea
     q: one(sp.q),
     listing_type: one(sp.listing_type),
     category: one(sp.category),
-    sort: one(sp.sort) ?? "newest",
+    sort: one(sp.sort),
     offset: one(sp.offset),
+    lat: one(sp.lat),
+    lng: one(sp.lng),
+    radius_km: one(sp.radius_km),
   };
+  // Signed-in members with a ZIP see the nearest first (listings without a location come last).
+  if (!params.sort && !params.lat && !params.q) {
+    const { area } = await getViewerArea();
+    if (area?.source === "profile") {
+      params.lat = area.lat.toFixed(3);
+      params.lng = area.lng.toFixed(3);
+      params.sort = "nearest";
+    }
+  }
+  params.sort ??= "newest";
   // A search also looks in local shops, unless the member is filtering to free or wanted posts.
   const withShops = Boolean(params.q) && (!params.listing_type || params.listing_type === "sell");
   const [{ lang, t }, cats, results, shopItems] = await Promise.all([

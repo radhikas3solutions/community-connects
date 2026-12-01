@@ -174,3 +174,79 @@ def test_product_currency_and_price_cap() -> None:
     assert inr.currency == "INR"  # 35 lakh rupees: over the old $100k cap
     with pytest.raises(ValidationError):
         ProductCreate(title_en="Kanjivaram saree", currency="RUPEES")
+
+
+# ---------------------------------------------------------------- area lookups ("near me")
+
+ZIP_CENTRE = {
+    "lat": "39.0437",
+    "lon": "-77.4875",
+    "place_rank": 21,
+    "display_name": "20147, Ashburn, Loudoun County, Virginia, United States",
+    "address": {"postcode": "20147", "town": "Ashburn", "country_code": "us"},
+}
+
+
+def test_area_lookup_by_us_zip() -> None:
+    geocoder, seen = _geocoder(lambda r: httpx2.Response(200, json=[ZIP_CENTRE]))
+    found = geocoder.geocode_area("20147", "Ashburn", None)
+    assert (found.lat, found.lng) == (39.0437, -77.4875) and found.country_code == "US"
+    [request] = seen
+    params = request.url.params
+    assert params["postalcode"] == "20147" and params["city"] == "Ashburn"
+    assert params["countrycodes"] == "us"  # a 5-digit ZIP with no country: assume US
+    assert "q" not in params and "street" not in params
+
+
+def test_area_lookup_falls_back_to_town() -> None:
+    geocoder, seen = _geocoder(
+        lambda r: httpx2.Response(200, json=[] if "postalcode" in r.url.params else [ZIP_CENTRE])
+    )
+    found = geocoder.geocode_area("500033", "Hyderabad", "in")
+    assert found.lat == 39.0437
+    assert len(seen) == 2
+    assert seen[0].url.params["postalcode"] == "500033"
+    assert seen[0].url.params["countrycodes"] == "in"
+    assert seen[1].url.params["city"] == "Hyderabad" and "postalcode" not in seen[1].url.params
+    assert seen[1].url.params["countrycodes"] == "in"
+
+
+def test_area_lookup_without_country_searches_everywhere() -> None:
+    geocoder, seen = _geocoder(lambda r: httpx2.Response(200, json=[ZIP_CENTRE]))
+    geocoder.geocode_area("SW1A 1AA", None)
+    [request] = seen
+    assert request.url.params["postalcode"] == "SW1A 1AA"
+    assert "countrycodes" not in request.url.params and "city" not in request.url.params
+
+
+def test_area_lookup_precision_and_misses() -> None:
+    # A whole city or county counts here (unlike shop addresses)...
+    geocoder, _ = _geocoder(lambda r: httpx2.Response(200, json=[{**ZIP_CENTRE, "place_rank": 12}]))
+    assert geocoder.geocode_area(None, "Ashburn", "US").lat == 39.0437
+    # ...a whole country doesn't.
+    geocoder, seen = _geocoder(
+        lambda r: httpx2.Response(200, json=[{**ZIP_CENTRE, "place_rank": 4}])
+    )
+    with pytest.raises(AddressNotFound):
+        geocoder.geocode_area("20147", "Ashburn")
+    assert len(seen) == 2
+    geocoder, seen = _geocoder(lambda r: httpx2.Response(200, json=[]))
+    with pytest.raises(AddressNotFound):
+        geocoder.geocode_area("99999", None)
+    assert len(seen) == 1  # no town to fall back to
+    with pytest.raises(AddressNotFound):
+        geocoder.geocode_area(None, "  ")
+    assert len(seen) == 1  # nothing to look up: no request
+    geocoder, _ = _geocoder(lambda r: httpx2.Response(503))
+    with pytest.raises(GeocoderUnavailable):
+        geocoder.geocode_area("20147", None)
+
+
+def test_area_lookups_pause_between_searches() -> None:
+    pauses: list[float] = []
+    settings = Settings(geocoder_url="https://geo.test/", geocoder_user_agent="AskMitra-test/1")
+    client = httpx2.Client(transport=httpx2.MockTransport(lambda r: httpx2.Response(200, json=[])))
+    geocoder = NominatimGeocoder(settings, client, pause=pauses.append)
+    with pytest.raises(AddressNotFound):
+        geocoder.geocode_area("20147", "Ashburn")
+    assert pauses == [1.0]

@@ -1,6 +1,7 @@
 import uuid
 from datetime import datetime
 
+from geoalchemy2 import Geography
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
@@ -94,6 +95,10 @@ class Business(TimestampMixin, Base):
     city: Mapped[str | None] = mapped_column(String(80))
     zip_code: Mapped[str | None] = mapped_column(String(16))
     service_area: Mapped[str | None] = mapped_column(String(200))  # "Ashburn, Sterling, Herndon"
+    # The OpenStreetMap point for imports; otherwise the centre of the ZIP / town (approximate).
+    location = mapped_column(Geography(geometry_type="POINT", srid=4326), nullable=True)
+    # When the ZIP / town was last looked up, so the backfill skips ones that can't be found.
+    location_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     hours: Mapped[str | None] = mapped_column(String(200))  # free text: "Mon-Sat 11am-10pm"
     languages: Mapped[list[str]] = mapped_column(
         ARRAY(String(8)), default=list, server_default="{}"

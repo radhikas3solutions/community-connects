@@ -6,13 +6,23 @@ Individuals' phone numbers and emails are shown only to signed-in members.
 
 import logging
 import uuid
+from dataclasses import dataclass
 from datetime import UTC, datetime
+from typing import Any
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
-from sqlalchemy import func, literal_column, or_, select
+from geoalchemy2 import Geography
+from geoalchemy2.elements import WKTElement
+from sqlalchemy import cast, func, literal_column, or_, select
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_profile, get_menu_reader, get_optional_user, require_staff
+from app.api.deps import (
+    get_current_profile,
+    get_geocoder,
+    get_menu_reader,
+    get_optional_user,
+    require_staff,
+)
 from app.api.photos import read_photos
 from app.api.routes.ai import ai_error, check_ai_rate_limit
 from app.core.config import Settings, get_settings
@@ -33,8 +43,10 @@ from app.schemas.business import (
     MenuReplace,
     MenuSuggestion,
 )
-from app.schemas.common import Page
+from app.schemas.common import POSTCODE_PATTERN, Page
 from app.services.ai_menu import MenuError, MenuReader
+from app.services.geocode import Geocoder
+from app.services.near_me import locate_business
 from app.services.osm import osm_url
 from app.services.subtypes import entry_subtype
 
@@ -44,6 +56,9 @@ router = APIRouter(prefix="/businesses", tags=["directory"])
 STAFF = (UserRole.MODERATOR, UserRole.ADMIN)
 MENU_FEATURE = "read_menu"
 MAX_PENDING_PER_USER = 20
+DEFAULT_RADIUS_KM = 40.0
+MAX_RADIUS_KM = 200.0
+LOCATION_FIELDS = ("address", "city", "zip_code")
 
 
 def _is_staff(profile: Profile | None) -> bool:
@@ -99,7 +114,18 @@ def _like(term: str) -> str:
     return f"%{escaped}%"
 
 
-def directory_query(
+@dataclass(frozen=True)
+class Near:
+    """Entries around a point. Entries without a point are left out, except ones in `zip_code`
+    (they come after the ones on the map)."""
+
+    lat: float
+    lng: float
+    radius_km: float = DEFAULT_RADIUS_KM
+    zip_code: str | None = None
+
+
+def directory_search(
     db: Session,
     *,
     q: str | None = None,
@@ -107,12 +133,19 @@ def directory_query(
     kind: EntryKind | None = None,
     language: str | None = None,
     towns: list[str] | None = None,
+    near: Near | None = None,
+    sort: str = "default",
     limit: int = 24,
     offset: int = 0,
-) -> tuple[list[Business], int]:
-    """Active entries matching the filters. `towns` matches an entry's city or service area
-    (any of them). Shared by the search endpoint and the search assistant."""
-    stmt = select(Business).where(
+) -> tuple[list[tuple[Business, float | None]], int]:
+    """Active entries matching the filters, with their distance in km from `near` (None when
+    unknown). `towns` matches an entry's city or service area (any of them)."""
+    origin = None
+    cols: list[Any] = [Business]
+    if near is not None:
+        origin = cast(WKTElement(f"POINT({near.lng} {near.lat})", srid=4326), Geography)
+        cols.append((func.ST_Distance(Business.location, origin) / 1000.0).label("dist_km"))
+    stmt = select(*cols).where(
         Business.status == DirectoryStatus.ACTIVE,
         # Only entries people can call (imports without a usable number stay hidden).
         func.regexp_replace(func.coalesce(Business.phone, ""), r"\D", "", "g").op("~")(
@@ -151,14 +184,54 @@ def directory_query(
                 Business.description_te.ilike(pattern, escape="\\"),
             )
         )
+    if near is not None and origin is not None:
+        within = func.ST_DWithin(Business.location, origin, near.radius_km * 1000)
+        if near.zip_code:
+            same_zip = Business.location.is_(None) & (
+                func.left(Business.zip_code, 5) == near.zip_code.strip()[:5]
+            )
+            stmt = stmt.where(or_(within, same_zip))
+        else:
+            stmt = stmt.where(within)
 
     total = db.scalar(select(func.count()).select_from(stmt.order_by(None).subquery())) or 0
+    if origin is not None:
+        stmt = stmt.order_by(Business.location.is_(None))  # ZIP-only matches after the map ones
+        if sort == "nearest":
+            stmt = stmt.order_by(func.ST_Distance(Business.location, origin))
     stmt = stmt.order_by(Business.is_verified.desc())
     if tsquery is not None:
         stmt = stmt.order_by(func.ts_rank(Business.search_vector, tsquery).desc())
     stmt = stmt.order_by(func.lower(Business.name))
-    rows = list(db.scalars(stmt.limit(limit).offset(offset)).unique().all())
-    return rows, total
+    rows = db.execute(stmt.limit(limit).offset(offset)).unique().all()
+    if origin is None:
+        return [(row[0], None) for row in rows], total
+    return [(row[0], None if row.dist_km is None else float(row.dist_km)) for row in rows], total
+
+
+def directory_query(
+    db: Session,
+    *,
+    q: str | None = None,
+    category: str | None = None,
+    kind: EntryKind | None = None,
+    language: str | None = None,
+    towns: list[str] | None = None,
+    limit: int = 24,
+    offset: int = 0,
+) -> tuple[list[Business], int]:
+    """Active entries matching the filters (no distances). Used by the search assistant."""
+    rows, total = directory_search(
+        db,
+        q=q,
+        category=category,
+        kind=kind,
+        language=language,
+        towns=towns,
+        limit=limit,
+        offset=offset,
+    )
+    return [b for b, _ in rows], total
 
 
 @router.get("", response_model=Page[BusinessOut])
@@ -170,21 +243,47 @@ def search_directory(
     kind: EntryKind | None = None,
     language: str | None = Query(default=None, description="Language spoken, e.g. te"),
     city: str | None = Query(default=None, max_length=80),
+    lat: float | None = Query(default=None, ge=-90, le=90),
+    lng: float | None = Query(default=None, ge=-180, le=180),
+    radius_km: float | None = Query(
+        default=None, gt=0, le=MAX_RADIUS_KM, description="Default 40 with lat/lng"
+    ),
+    zip: str | None = Query(
+        default=None,
+        pattern=POSTCODE_PATTERN,
+        description="With lat/lng: also include entries in this ZIP that aren't on the map",
+    ),
+    sort: str = Query(default="default", pattern="^(default|nearest)$"),
     limit: int = Query(default=24, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
 ) -> Page[BusinessOut]:
-    rows, total = directory_query(
+    if (lat is None) != (lng is None):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Provide both lat and lng")
+    if radius_km and lat is None:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "Provide lat and lng with radius_km"
+        )
+    near = None
+    if lat is not None and lng is not None:
+        near = Near(lat=lat, lng=lng, radius_km=radius_km or DEFAULT_RADIUS_KM, zip_code=zip)
+    rows, total = directory_search(
         db,
         q=q,
         category=category,
         kind=kind,
         language=language,
         towns=[city] if city else None,
+        near=near,
+        sort=sort,
         limit=limit,
         offset=offset,
     )
     viewer = _viewer(db, user)
-    items = [to_out(b, signed_in=user is not None, viewer=viewer) for b in rows]
+    items = []
+    for business, dist_km in rows:
+        out = to_out(business, signed_in=user is not None, viewer=viewer)
+        out.distance_km = None if dist_km is None else round(dist_km, 1)
+        items.append(out)
     return Page(items=items, total=total, limit=limit, offset=offset)
 
 
@@ -231,6 +330,7 @@ def create_entry(
     payload: BusinessCreate,
     db: Session = Depends(get_db),
     profile: Profile = Depends(get_current_profile),
+    geocoder: Geocoder = Depends(get_geocoder),
 ) -> BusinessOut:
     _validate_category(db, payload.category_id)
     staff = _is_staff(profile)
@@ -254,6 +354,7 @@ def create_entry(
         business.status = DirectoryStatus.ACTIVE
         business.reviewed_at = datetime.now(UTC)
     db.add(business)
+    locate_business(db, business, geocoder)
     db.commit()
     db.refresh(business)
     return to_out(business, signed_in=True, viewer=profile)
@@ -265,8 +366,10 @@ def update_entry(
     payload: BusinessUpdate,
     db: Session = Depends(get_db),
     profile: Profile = Depends(get_current_profile),
+    geocoder: Geocoder = Depends(get_geocoder),
 ) -> BusinessOut:
     business = _get_editable(db, business_id, profile)
+    where_before = tuple(getattr(business, f) for f in LOCATION_FIELDS)
     changes = payload.model_dump(exclude_unset=True)
     if "name" in changes and not changes["name"]:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "A name is required")
@@ -284,6 +387,8 @@ def update_entry(
         )
     if business.status == DirectoryStatus.REJECTED and not _is_staff(profile):
         business.status = DirectoryStatus.PENDING_REVIEW  # edited after rejection: resubmit
+    if tuple(getattr(business, f) for f in LOCATION_FIELDS) != where_before:
+        locate_business(db, business, geocoder)
     db.commit()
     db.refresh(business)
     return to_out(business, signed_in=True, viewer=profile)

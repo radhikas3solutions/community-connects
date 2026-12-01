@@ -20,6 +20,7 @@ from app.api.deps import get_npi_client, get_osm_client, require_staff
 from app.db.session import get_db
 from app.models import Business, Category, Profile
 from app.models.enums import DirectoryStatus, EntryKind
+from app.services.near_me import osm_point
 from app.services.npi import (
     DEFAULT_ZIPS,
     MAX_RESULTS,
@@ -240,6 +241,7 @@ def _apply_place(business: Business, place: Place) -> None:
     business.zip_code = place.zip_code
     business.hours = place.hours
     business.source_data = place.data
+    business.location = osm_point(OSM_SOURCE, place.data)
 
 
 @router.post("/osm", response_model=OsmImportResult)

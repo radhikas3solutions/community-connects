@@ -46,7 +46,13 @@ export function BusinessCard({ business: b, lang, t }: { business: Business; lan
             {b.kind === "individual" && ` · ${t.directory.individual}`}
           </p>
         )}
-        {where && <p className="truncate text-sm">📍 {where}</p>}
+        {(where || b.distance_km != null) && (
+          <p className="truncate text-sm">
+            📍 {[where, b.distance_km != null ? `${Math.round(b.distance_km * 10) / 10} ${t.listing.km}` : null]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+        )}
         {langs && (
           <p className="truncate text-xs text-muted" lang={lang}>
             🗣️ {langs}

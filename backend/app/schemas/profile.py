@@ -5,10 +5,14 @@ from pydantic import BaseModel, Field, field_validator
 
 from app.core.phone import normalize_phone
 from app.models.enums import Language, UserRole
-from app.schemas.common import POSTCODE_PATTERN, ORMModel, country_code
+from app.schemas.common import POSTCODE_PATTERN, GeoPoint, ORMModel, country_code
+from app.services.geocode import point_lat_lng
+
+# A member's area is only ever shown back to them, and coarsely (~1 km).
+PROFILE_LOCATION_PRECISION = 2
 
 
-class ProfileOut(ORMModel):
+class _ProfileFields(ORMModel):
     id: uuid.UUID
     email: str | None
     first_name: str | None
@@ -26,6 +30,25 @@ class ProfileOut(ORMModel):
     created_at: datetime
 
 
+class ProfileOut(_ProfileFields):
+    """The member's own profile. `location` is the centre of their ZIP / town (for "near me")."""
+
+    location: GeoPoint | None = None
+
+    @field_validator("location", mode="before")
+    @classmethod
+    def _coarse_point(cls, v: object) -> object:
+        if v is None or isinstance(v, GeoPoint | dict):
+            return v
+        point = point_lat_lng(v)
+        if point is None:
+            return None
+        lat, lng = point
+        return GeoPoint(
+            lat=round(lat, PROFILE_LOCATION_PRECISION), lng=round(lng, PROFILE_LOCATION_PRECISION)
+        )
+
+
 class PublicProfileOut(ORMModel):
     """What other users may see about a seller."""
 
@@ -35,8 +58,8 @@ class PublicProfileOut(ORMModel):
     city: str | None
 
 
-class AdminProfileOut(ProfileOut):
-    """What an admin sees in the member list."""
+class AdminProfileOut(_ProfileFields):
+    """What an admin sees in the member list (never the member's location)."""
 
     is_banned: bool
 

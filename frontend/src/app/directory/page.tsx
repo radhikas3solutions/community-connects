@@ -25,6 +25,12 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Se
     language: one(sp.language),
     city: one(sp.city),
     offset: one(sp.offset),
+    // From "near you" links on the home page.
+    lat: one(sp.lat),
+    lng: one(sp.lng),
+    radius_km: one(sp.radius_km),
+    sort: one(sp.sort),
+    zip: one(sp.zip),
   };
   const filtered = Boolean(params.q || params.category || params.language || params.city);
   const [{ lang, t }, cats, results] = await Promise.all([

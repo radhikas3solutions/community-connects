@@ -39,6 +39,9 @@ export interface Profile {
   role: UserRole;
   city: string | null;
   zip_code: string | null;
+  country: string | null;
+  /** Roughly where the member is (from their ZIP / postcode), rounded to about 1 km. */
+  location: { lat: number; lng: number } | null;
   whatsapp_opt_in: boolean;
   created_at: string;
 }
@@ -126,6 +129,8 @@ export interface Business {
   contact_hidden: boolean;
   can_edit: boolean;
   review_note: string | null;
+  /** With a near-me search: how far away it is, when it's on the map. */
+  distance_km?: number | null;
   created_at: string;
   updated_at: string;
 }

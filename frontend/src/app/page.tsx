@@ -1,17 +1,30 @@
 import Link from "next/link";
 import { CategoryGrid } from "@/components/CategoryGrid";
+import { BusinessCard } from "@/components/BusinessCard";
 import { ListingCard } from "@/components/ListingCard";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Container } from "@/components/ui/Container";
 import { getDictionary } from "@/i18n/server";
-import { getCategories, searchListings } from "@/lib/api";
+import { getCategories, searchDirectory, searchListings, searchVendors } from "@/lib/api";
+import { getViewerArea, nearParams } from "@/lib/near";
+import { vendorName } from "@/lib/shop";
 
 export default async function HomePage() {
-  const [{ lang, t }, cats, recent] = await Promise.all([
+  const { area, profile } = await getViewerArea();
+  const near = nearParams(area);
+  const hasArea = Object.keys(near).length > 0;
+  const [{ lang, t }, cats, recent, nearListings, nearRestaurants, nearShops] = await Promise.all([
     getDictionary(),
     getCategories(),
     searchListings({ limit: "8", sort: "newest" }),
+    hasArea ? searchListings({ ...near, limit: "8" }) : null,
+    hasArea ? searchDirectory({ ...near, category: "restaurants", limit: "6" }) : null,
+    hasArea ? searchVendors({ lat: near.lat, lng: near.lng, radius_km: "80", limit: "6" }) : null,
   ]);
+  // A member without a ZIP (or one we couldn't find) is asked for it.
+  const askForZip = Boolean(profile) && area?.source !== "profile";
+  const areaLabel = area && area.source !== "missing" && area.label ? area.label : null;
+  const mapHref = hasArea ? `/map?lat=${near.lat}&lng=${near.lng}&z=11` : "/map";
 
   const marketplace = cats.data.filter((c) => c.kind === "marketplace");
   const general = marketplace.filter((c) => !c.is_community_specific);
@@ -97,6 +110,89 @@ export default async function HomePage() {
           <p role="status" className="rounded-xl border border-accent-400 bg-accent-100 p-4 text-sm">
             {t.apiOffline}
           </p>
+        )}
+
+        {askForZip && (
+          <p className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand-200 bg-brand-50 p-4 text-sm">
+            <span>📍 {t.home.addZip}</span>
+            <ButtonLink href="/account#area" size="sm">
+              {t.home.addZipCta}
+            </ButtonLink>
+          </p>
+        )}
+
+        {hasArea && (
+          <div className="space-y-8">
+            <div className="flex flex-wrap items-baseline justify-between gap-3">
+              <h2 className="text-2xl font-bold">
+                📍 {areaLabel ? `${t.home.nearArea} ${areaLabel}` : t.home.nearYou}
+              </h2>
+              <span className="flex gap-4 text-sm font-semibold">
+                <Link href={mapHref} className="text-brand-600 hover:underline">
+                  🗺️ {t.home.seeMap}
+                </Link>
+                {area?.source === "profile" && (
+                  <Link href="/account#area" className="text-brand-600 hover:underline">
+                    {t.home.changeArea}
+                  </Link>
+                )}
+              </span>
+            </div>
+            {area?.source === "ip" && <p className="-mt-6 text-xs text-muted">{t.home.fromIp}</p>}
+
+            <Section title={t.home.listingsNear} action={{ href: `/listings?${new URLSearchParams(near)}`, label: t.home.seeAll }}>
+              {nearListings?.data.items.length ? (
+                <ul className="grid grid-cols-2 gap-4 md:grid-cols-4">
+                  {nearListings.data.items.map((l) => (
+                    <li key={l.id}>
+                      <ListingCard listing={l} lang={lang} t={t} />
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="rounded-xl border border-dashed border-line p-6 text-center text-muted">{t.home.nothingNear}</p>
+              )}
+            </Section>
+
+            {nearRestaurants?.data.items.length ? (
+              <Section
+                title={t.home.restaurantsNear}
+                action={{ href: `/directory?${new URLSearchParams({ ...near, category: "restaurants" })}`, label: t.home.seeAll }}
+              >
+                <ul className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                  {nearRestaurants.data.items.map((b) => (
+                    <li key={b.id}>
+                      <BusinessCard business={b} lang={lang} t={t} />
+                    </li>
+                  ))}
+                </ul>
+              </Section>
+            ) : null}
+
+            {nearShops?.data.items.length ? (
+              <Section title={t.home.shopsNear} action={{ href: `/map?lat=${near.lat}&lng=${near.lng}&z=10&show=vendors`, label: t.home.seeAll }}>
+                <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {nearShops.data.items.map((v) => (
+                    <li key={v.id}>
+                      <Link
+                        href={`/marketplace/${v.slug}`}
+                        className="flex items-center gap-3 rounded-xl border border-line bg-surface p-3 hover:border-brand-600"
+                      >
+                        <span aria-hidden className="text-2xl">🏪</span>
+                        <span className="min-w-0">
+                          <span className="block truncate font-medium">
+                            {vendorName(v, lang)}
+                            {v.is_verified && <span className="ml-1 text-brand-700">✓</span>}
+                          </span>
+                          {v.city && <span className="block truncate text-sm text-muted">{v.city}</span>}
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </Section>
+            ) : null}
+          </div>
         )}
 
         <Section title={t.home.recent} action={{ href: "/listings", label: t.home.seeAll }}>
