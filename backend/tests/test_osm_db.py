@@ -12,7 +12,15 @@ from app.api.deps import get_osm_client
 from app.db.session import get_sessionmaker
 from app.models import Business, Profile
 from app.models.enums import DirectoryStatus, UserRole
-from app.services.osm import Area, OsmError, describe, nearest_town, places_from_elements
+from app.services.osm import (
+    AREAS,
+    Area,
+    OsmError,
+    describe,
+    nearest_town,
+    overpass_query,
+    places_from_elements,
+)
 from tests.conftest import auth_header, make_token
 
 pytestmark = pytest.mark.db
@@ -209,3 +217,20 @@ def test_specialty_labels() -> None:
     assert entry_subtype("osm", {"amenity": "cafe", "cuisine": "coffee_shop"}) == "Coffee · Café"
     assert entry_subtype("osm", {"amenity": "restaurant"}) == "Restaurant"
     assert entry_subtype(None, None) is None
+
+
+def test_new_jersey_towns_and_query() -> None:
+    area = AREAS["nj_middlesex"]
+    query = overpass_query(area)
+    assert "area[" not in query and "(40.40,-74.62,40.62,-74.25)" in query
+    elements = [
+        {"type": "node", "id": 1, "lat": 40.5735, "lon": -74.3302,
+         "tags": {"amenity": "restaurant", "name": "Oak Tree Dosa", "cuisine": "indian",
+                  "phone": "+1 732 555 0101", "addr:city": "Iselin"}},
+        {"type": "node", "id": 2, "lat": 40.5190, "lon": -74.4100,
+         "tags": {"amenity": "restaurant", "name": "Edison Biryani", "phone": "732-555-0102"}},
+    ]  # fmt: skip
+    places = {p.name: p for p in places_from_elements(elements, area)}
+    assert places["Oak Tree Dosa"].city == "Iselin"  # a real addr:city is kept
+    assert places["Edison Biryani"].city == "Edison"  # nearest New Jersey town, not Virginia
+    assert "Indian" in places["Oak Tree Dosa"].description

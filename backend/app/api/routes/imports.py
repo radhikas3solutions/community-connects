@@ -262,7 +262,7 @@ def import_osm(
             status.HTTP_502_BAD_GATEWAY,
             detail={"code": "osm_unavailable", "message": str(exc)},
         ) from exc
-    places = places_from_elements(elements)
+    places = places_from_elements(elements, area)
 
     result = OsmImportResult(
         area=area.key,

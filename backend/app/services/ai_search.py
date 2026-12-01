@@ -37,8 +37,17 @@ class SearchDirectoryArgs(BaseModel):
     towns: list[str] = Field(
         description=(
             "Towns to match against each entry's town or service area (any of them). "
-            "Empty list = anywhere."
+            "Empty list = anywhere. Leave empty when near_place is set."
         )
+    )
+    near_place: str | None = Field(
+        default=None,
+        description=(
+            "A place the person named, to search around on the map: a town, city, county, "
+            "ZIP code or state, with its state or country, e.g. 'Edison, NJ', 'Jersey City, "
+            "New Jersey', 'Aldie, VA', '08820', 'Hyderabad, India'. Results come nearest "
+            "first with their distance. null when no place was named."
+        ),
     )
     language: str | None = Field(
         description="Two-letter code of a language the provider must speak (te, hi, ...), or null."
@@ -92,9 +101,9 @@ OUTPUT_FORMAT = {
 }
 
 SYSTEM_PROMPT = """\
-You are the search assistant on AskMitra, a neighborhood website for Indian and \
-Telugu-speaking families in Northern Virginia (Loudoun, Fairfax and Prince William \
-counties). People ask you to find things on the site: a service provider from the \
+You are the search assistant on AskMitra, a community website for Indian and \
+Telugu-speaking families. It started in Northern Virginia and is growing to other areas. \
+People ask you to find things on the site: a service provider from the \
 directory ("dentist in Aldie", "Telugu-speaking tutor", "biryani near Ashburn") or a \
 used item from the marketplace ("a crib", "free furniture").
 
@@ -103,10 +112,17 @@ How to search:
 invent names, phone numbers, prices or ratings.
 - Pick the category that fits (dentists, pediatricians and clinics are under doctors) and \
 add keywords that narrow it, with alternatives joined by "or" (e.g. "dentist or dental").
-- Entries record a town and the areas they serve, so search by town. If a town gives no \
-results, search again with neighboring towns (Aldie: South Riding, Stone Ridge, Brambleton, \
-Chantilly, Ashburn, Middleburg), and say the results are nearby rather than in the town. \
-If that is still empty, try without a town.
+- When the person names a place (a town, city, county, ZIP code or state), pass it as \
+near_place with its state or country ("Edison, NJ"), and leave towns empty. Results come \
+nearest first with distance_km; say how far the best ones are when it helps.
+- Never answer about one area with entries from somewhere else. If near_place finds \
+nothing, say plainly that AskMitra doesn't list any yet near that place, name the areas it \
+does cover (from the coverage note in the tool result), and suggest adding a place they \
+know. Do not search again without the place.
+- With no place named, search without one (the directory is mostly Northern Virginia).
+- AskMitra has no ratings or reviews. When someone asks for a "good" or "best" place, \
+don't claim it is good: suggest the closest or best-fitting matches and say there are no \
+ratings on AskMitra yet.
 - If keywords give nothing, retry with just the category. Several tool calls in one round \
 are fine. Stop once you have good results.
 - Entries with from_public_records true were imported from public data (doctors and \

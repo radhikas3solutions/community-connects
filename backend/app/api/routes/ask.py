@@ -6,23 +6,25 @@ except the usage log.
 """
 
 import logging
+import re
 import uuid
 from datetime import date
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, status
+from geoalchemy2 import Geometry
 from pydantic import BaseModel, Field, model_validator
-from sqlalchemy import select
+from sqlalchemy import cast, func, select
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_profile, get_search_agent, get_storage
+from app.api.deps import get_current_profile, get_geocoder, get_search_agent, get_storage
 from app.api.routes.ai import ai_error, check_ai_rate_limit
-from app.api.routes.businesses import directory_query, to_out
+from app.api.routes.businesses import Near, directory_query, directory_search, to_out
 from app.api.routes.listings import search_listings
 from app.core.config import Settings, get_settings
 from app.db.session import get_db
-from app.models import AIUsage, Category, Profile
-from app.models.enums import CategoryKind, Language, ListingType
+from app.models import AIUsage, Business, Category, Profile
+from app.models.enums import CategoryKind, DirectoryStatus, Language, ListingType
 from app.schemas.business import LANGUAGE_CODES, BusinessOut
 from app.schemas.listing import ListingOut
 from app.services.ai_intake import CategoryChoice, ChatMessage
@@ -33,6 +35,8 @@ from app.services.ai_search import (
     SearchMarketplaceArgs,
     SearchUsage,
 )
+from app.services.geocode import AddressNotFound, Geocoder, GeocoderUnavailable
+from app.services.osm import AREAS as OSM_AREAS
 from app.services.storage import PhotoStorage
 
 log = logging.getLogger(__name__)
@@ -76,6 +80,46 @@ def _clip(text: str | None, limit: int) -> str | None:
     return text if len(text) <= limit else text[: limit - 1] + "…"
 
 
+def place_radius_km(rank: int) -> float:
+    """How far around a named place to look: a town 25 km, a county 50 km, a state 150 km."""
+    if rank >= 16:
+        return 25.0
+    if rank >= 12:
+        return 50.0
+    return 150.0
+
+
+def _box(selector: str) -> tuple[float, float, float, float] | None:
+    """(south, west, north, east) from an Overpass box selector like "(40.4,-74.6,40.6,-74.2)"."""
+    m = re.search(r"\(([-\d.]+),([-\d.]+),([-\d.]+),([-\d.]+)\)\s*$", selector)
+    return (float(m[1]), float(m[2]), float(m[3]), float(m[4])) if m else None
+
+
+def coverage(db: Session | None = None) -> str:
+    """Where the directory has entries, for the assistant to tell people. Areas added to the
+    OpenStreetMap import only count once they really have entries (when `db` is given)."""
+    areas = []
+    for area in OSM_AREAS.values():
+        box = _box(area.selector) if area.towns else None
+        if box is None:
+            continue
+        if db is not None:
+            south, west, north, east = box
+            envelope = func.ST_MakeEnvelope(west, south, east, north, 4326)
+            found = db.scalar(
+                select(Business.id)
+                .where(
+                    Business.status == DirectoryStatus.ACTIVE,
+                    func.ST_Intersects(cast(Business.location, Geometry), envelope),
+                )
+                .limit(1)
+            )
+            if found is None:
+                continue
+        areas.append(area.label)
+    return "; ".join(["Northern Virginia (Loudoun and western Fairfax counties)", *areas])
+
+
 class DatabaseTools:
     """The assistant's read-only tools. Remembers every entry it returned, so the answer
     can only show entries that really came from a search in this turn."""
@@ -88,7 +132,9 @@ class DatabaseTools:
         viewer: Profile,
         directory_slugs: set[str],
         marketplace_slugs: set[str],
+        geocoder: Geocoder | None = None,
     ) -> None:
+        self._geocoder = geocoder
         self._db = db
         self._settings = settings
         self._storage = storage
@@ -104,14 +150,50 @@ class DatabaseTools:
         language = args.language.lower() if args.language else None
         if language and language not in LANGUAGE_CODES:
             raise ValueError(f"Unknown language code {args.language!r}")
-        rows, total = directory_query(
-            self._db,
-            q=(args.query or "")[:100] or None,
-            category=args.category_slug,
-            language=language,
-            towns=[t[:80] for t in args.towns[:10]],
-            limit=TOOL_LIMIT,
-        )
+        q = (args.query or "")[:100] or None
+        distances: dict[str, float | None] = {}
+        place = (args.near_place or "").strip()[:120]
+        if place:
+            if self._geocoder is None:
+                raise ValueError("Place search isn't available")
+            try:
+                spot = self._geocoder.geocode_place(place)
+            except AddressNotFound:
+                return {"total": 0, "results": [], "note": f"Couldn't find {place!r} on the map."}
+            except GeocoderUnavailable:
+                return {"total": 0, "results": [], "note": "Place search is unavailable right now."}
+            radius = place_radius_km(spot.rank)
+            located, total = directory_search(
+                self._db,
+                q=q,
+                category=args.category_slug,
+                language=language,
+                near=Near(lat=spot.lat, lng=spot.lng, radius_km=radius),
+                sort="nearest",
+                limit=TOOL_LIMIT,
+            )
+            rows = [b for b, _ in located]
+            distances = {str(b.id): d for b, d in located}
+            if total == 0:
+                return {
+                    "total": 0,
+                    "results": [],
+                    "searched_near": spot.formatted[:120],
+                    "radius_km": radius,
+                    "note": (
+                        f"No entries within {radius:g} km of {place}. AskMitra's directory "
+                        f"covers: {coverage(self._db)}. Do not suggest entries from other areas."
+                    ),
+                }
+        else:
+            rows, total = directory_query(
+                self._db,
+                q=q,
+                category=args.category_slug,
+                language=language,
+                towns=[t[:80] for t in args.towns[:10]],
+                limit=TOOL_LIMIT,
+            )
         results = []
         for b in rows:
             out = to_out(b, signed_in=True, viewer=self._viewer)
@@ -131,6 +213,7 @@ class DatabaseTools:
                     "verified": out.is_verified,
                     "from_public_records": out.source is not None,
                     "about": _clip(out.description_en, 240),
+                    **({"distance_km": distances.get(str(out.id))} if place else {}),
                 }
             )
         return {"total": total, "results": results}
@@ -199,6 +282,7 @@ def ask(
     storage: PhotoStorage | None = Depends(get_storage),
     profile: Profile = Depends(get_current_profile),
     agent: SearchAgent = Depends(get_search_agent),
+    geocoder: Geocoder = Depends(get_geocoder),
 ) -> AskResponse:
     check_ai_rate_limit(
         db,
@@ -223,6 +307,7 @@ def ask(
         profile,
         {c.slug for c in directory},
         {c.slug for c in marketplace},
+        geocoder,
     )
 
     def record(outcome: str, result: SearchUsage | None) -> None:
