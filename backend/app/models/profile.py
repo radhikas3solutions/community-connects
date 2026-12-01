@@ -1,7 +1,8 @@
 import uuid
+from datetime import datetime
 
 from geoalchemy2 import Geography
-from sqlalchemy import Boolean, String
+from sqlalchemy import Boolean, DateTime, String
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -32,5 +33,8 @@ class Profile(TimestampMixin, Base):
     city: Mapped[str | None] = mapped_column(String(80))
     zip_code: Mapped[str | None] = mapped_column(String(16))
     country: Mapped[str | None] = mapped_column(String(2))  # ISO 3166-1 alpha-2
+    # Centre of the member's ZIP / town, for "near me" (never shown to anyone else).
     location = mapped_column(Geography(geometry_type="POINT", srid=4326), nullable=True)
+    # When the ZIP / town was last looked up, so one that can't be found isn't retried each visit.
+    location_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     is_banned: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")

@@ -9,6 +9,7 @@ import { businessName } from "@/lib/directory";
 import { formatPrice, localized } from "@/lib/format";
 import { getSession } from "@/lib/supabase/server";
 import type { Business, Listing, Profile } from "@/lib/types";
+import { AreaForm } from "./AreaForm";
 import { ContactDetails } from "./ContactDetails";
 
 export const metadata: Metadata = { title: "My account" };
@@ -54,6 +55,7 @@ export default async function AccountPage() {
           </p>
         )}
         {profile && <ContactDetails profile={profile} t={t.account} countryLabel={t.auth.country} />}
+        {profile && <AreaForm profile={profile} lang={lang} t={t.account.area} />}
         <Link href="/vendor" className="mt-6 block text-sm font-semibold text-brand-700 hover:underline">
           🏪 {t.vendor.title}
         </Link>

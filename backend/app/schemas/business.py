@@ -206,5 +206,7 @@ class BusinessOut(BaseModel):
     # Only for the submitter and staff.
     can_edit: bool = False
     review_note: str | None = None
+    # Search with lat/lng only: km from that point (None when the entry isn't on the map).
+    distance_km: float | None = None
     created_at: datetime
     updated_at: datetime

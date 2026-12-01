@@ -12,6 +12,7 @@ from app.db.session import get_sessionmaker
 from app.services import (
     inbox,  # noqa: F401 - registers the inbox.fetch_media handler
     jobs,
+    near_me,  # noqa: F401 - registers the geo.backfill_businesses handler
     retention,
 )
 from app.services.meta import ingest  # noqa: F401 - registers the meta.event handler

@@ -6,6 +6,9 @@ https://operations.osmfoundation.org/policies/nominatim/
 
 Only street- or house-level matches count (place_rank >= 26): a bare city or postcode match
 would put the shop's pin in the middle of town.
+
+`geocode_area` is the coarse lookup for "near me": the centre of a postcode or town is enough
+there (members' ZIPs, directory entries without a map point).
 """
 
 import logging
@@ -25,6 +28,8 @@ log = logging.getLogger(__name__)
 
 TIMEOUT_S = 6
 MIN_PLACE_RANK = 26  # 26 = street, 30 = house / building
+MIN_AREA_RANK = 5  # anything from a state / large region down; postcodes are ~21-25
+US_ZIP = re.compile(r"^\d{5}(-\d{4})?$")
 
 
 class AddressNotFound(Exception):
@@ -59,6 +64,19 @@ class GeocodeResult:
 class Geocoder(Protocol):
     def geocode(self, address: AddressQuery) -> GeocodeResult: ...
 
+    def geocode_area(
+        self, postcode: str | None, city: str | None, country: str | None = None
+    ) -> GeocodeResult: ...
+
+
+def area_country(postcode: str | None, country: str | None) -> str | None:
+    """ISO country to search in: as given, else US for a 5-digit ZIP, else None (anywhere)."""
+    if country and country.strip():
+        return country.strip().upper()
+    if postcode and US_ZIP.match(postcode.strip()):
+        return "US"
+    return None
+
 
 # Nominatim names the town differently depending on its size.
 _CITY_KEYS = ("city", "town", "village", "municipality", "suburb", "hamlet")
@@ -73,14 +91,14 @@ def _first(details: dict[str, Any], keys: tuple[str, ...]) -> str | None:
     return None
 
 
-def parse_result(item: dict[str, Any]) -> GeocodeResult:
+def parse_result(item: dict[str, Any], min_rank: int = MIN_PLACE_RANK) -> GeocodeResult:
     """One Nominatim jsonv2 result -> GeocodeResult (AddressNotFound if it's too vague)."""
     try:
         rank = int(item.get("place_rank") or 0)
         lat, lng = float(item["lat"]), float(item["lon"])
     except (KeyError, TypeError, ValueError) as exc:
         raise AddressNotFound("Unexpected geocoder result") from exc
-    if rank < MIN_PLACE_RANK:
+    if rank < min_rank:
         raise AddressNotFound(f"Match too vague (place_rank {rank})")
     details = item.get("address") or {}
     country = details.get("country_code")
@@ -161,6 +179,36 @@ class NominatimGeocoder:
                     continue  # too vague (just the town): try the next way
         raise AddressNotFound("No match")
 
+    def geocode_area(
+        self, postcode: str | None, city: str | None, country: str | None = None
+    ) -> GeocodeResult:
+        """Centre of a postcode (or, failing that, a town): structured postcode search first,
+        then the town alone. Searches are a second apart, as Nominatim's usage policy asks."""
+        postcode = (postcode or "").strip() or None
+        city = (city or "").strip() or None
+        if postcode is None and city is None:
+            raise AddressNotFound("No postcode or town")
+        base = {"format": "jsonv2", "addressdetails": "1", "limit": "1"}
+        code = area_country(postcode, country)
+        if code:
+            base["countrycodes"] = code.lower()
+        attempts: list[dict[str, str]] = []
+        if postcode:
+            attempts.append({**base, "postalcode": postcode, **({"city": city} if city else {})})
+        if city:
+            attempts.append({**base, "city": city})
+
+        for i, params in enumerate(attempts):
+            if i:
+                self._pause(1.0)
+            items = self._search(params)
+            if items:
+                try:
+                    return parse_result(items[0], min_rank=MIN_AREA_RANK)
+                except AddressNotFound:
+                    continue
+        raise AddressNotFound("No match")
+
     def _search(self, params: dict[str, str]) -> list[dict[str, Any]]:
         try:
             r = self._client.get(self._url, params=params)
@@ -178,7 +226,8 @@ class NominatimGeocoder:
 
 
 class FakeGeocoder:
-    """For tests: every address is at `point`, unless it's listed in `unknown` (line1)."""
+    """For tests: every address is at `point`, unless it's listed in `unknown` (line1, or the
+    postcode / town for area lookups). `areas` places particular postcodes or towns elsewhere."""
 
     def __init__(
         self,
@@ -186,11 +235,34 @@ class FakeGeocoder:
         *,
         unknown: set[str] | None = None,
         unavailable: bool = False,
+        areas: dict[str, tuple[float, float]] | None = None,
     ) -> None:
         self.point = point
         self.unknown = unknown or set()
         self.unavailable = unavailable
+        self.areas = areas or {}
         self.calls: list[AddressQuery] = []
+        self.area_calls: list[tuple[str | None, str | None, str | None]] = []
+
+    def geocode_area(
+        self, postcode: str | None, city: str | None, country: str | None = None
+    ) -> GeocodeResult:
+        self.area_calls.append((postcode, city, country))
+        if self.unavailable:
+            raise GeocoderUnavailable("down")
+        key = postcode or city
+        if key is None or key in self.unknown:
+            raise AddressNotFound("No match")
+        lat, lng = self.areas.get(key, self.point)
+        code = area_country(postcode, country)
+        return GeocodeResult(
+            lat=lat,
+            lng=lng,
+            formatted=", ".join(p for p in (postcode, city, code) if p),
+            city=city,
+            postcode=postcode,
+            country_code=code,
+        )
 
     def geocode(self, address: AddressQuery) -> GeocodeResult:
         self.calls.append(address)
