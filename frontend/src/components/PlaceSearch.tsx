@@ -83,9 +83,11 @@ export function PlaceSearch({
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
       setActive((i) => (i <= 0 ? results.length - 1 : i - 1));
-    } else if (e.key === "Enter" && active >= 0) {
+    } else if (e.key === "Enter") {
+      const chosen = results[active];
+      if (!chosen) return;
       e.preventDefault();
-      pick(results[active]);
+      pick(chosen);
     } else if (e.key === "Escape") {
       setOpen(false);
     }
