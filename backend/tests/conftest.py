@@ -24,10 +24,13 @@ TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL")
 if TEST_DATABASE_URL:
     os.environ["DATABASE_URL"] = TEST_DATABASE_URL
 
+from fastapi import FastAPI  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
+from app.api.deps import get_geocoder  # noqa: E402
 from app.core.config import get_settings  # noqa: E402
 from app.main import create_app  # noqa: E402
+from app.services.geocode import FakeGeocoder  # noqa: E402
 
 get_settings.cache_clear()
 
@@ -58,9 +61,16 @@ def auth_header(token: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
 
 
+def _test_app() -> FastAPI:
+    """The app with a fake geocoder: tests never call Nominatim (shops get a fixed pin)."""
+    app = create_app()
+    app.dependency_overrides[get_geocoder] = lambda: FakeGeocoder()
+    return app
+
+
 @pytest.fixture
 def client() -> Iterator[TestClient]:
-    with TestClient(create_app()) as c:
+    with TestClient(_test_app()) as c:
         yield c
 
 
@@ -101,5 +111,5 @@ def db_client(migrated_db: None) -> Iterator[TestClient]:
                 " webhook_events, jobs, consent_events CASCADE"
             )
         )
-    with TestClient(create_app()) as c:
+    with TestClient(_test_app()) as c:
         yield c

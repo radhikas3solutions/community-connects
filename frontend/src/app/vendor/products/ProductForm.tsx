@@ -6,6 +6,7 @@ import { useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import type { Dictionary } from "@/i18n/dictionaries";
 import { BrowserApiError, browserApi } from "@/lib/browser-api";
+import { currencyForCountry, currencyLabel, currencyOptions } from "@/lib/geo";
 import { resizeForUpload } from "@/lib/resize-image";
 import { fromCents, toCents } from "@/lib/shop";
 import type { Category, Language, Product, ProductKind, ProductStatus } from "@/lib/types";
@@ -19,6 +20,8 @@ type Text = (typeof TEXT)[number];
 
 type Props = {
   vendorId: string;
+  /** New items are priced in the shop's local currency by default. */
+  vendorCountry?: string | null;
   product?: Product;
   categories: Category[];
   defaultKind: ProductKind;
@@ -30,7 +33,7 @@ type Props = {
 
 const intOrNull = (s: string) => (s.trim() === "" ? null : Math.max(0, Math.round(Number(s))));
 
-export function ProductForm({ vendorId, product, categories, defaultKind, lang, t, shop }: Props) {
+export function ProductForm({ vendorId, vendorCountry, product, categories, defaultKind, lang, t, shop }: Props) {
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
   const [f, setF] = useState<Record<Text, string>>(
@@ -40,6 +43,7 @@ export function ProductForm({ vendorId, product, categories, defaultKind, lang, 
   const [status, setStatus] = useState<ProductStatus>(product?.status ?? "active");
   const [categoryId, setCategoryId] = useState(product?.category ? String(product.category.id) : "");
   const [price, setPrice] = useState(fromCents(product?.price_cents ?? null));
+  const [currency, setCurrency] = useState(product?.currency ?? currencyForCountry(vendorCountry));
   const [compareAt, setCompareAt] = useState(fromCents(product?.compare_at_cents ?? null));
   const [minOrder, setMinOrder] = useState(product?.min_order_qty?.toString() ?? "");
   const [stock, setStock] = useState(product?.stock_qty?.toString() ?? "");
@@ -67,6 +71,7 @@ export function ProductForm({ vendorId, product, categories, defaultKind, lang, 
       status,
       category_id: categoryId ? Number(categoryId) : null,
       price_cents: priceCents,
+      currency,
       compare_at_cents: compareCents,
       min_order_qty: intOrNull(minOrder) || null,
       stock_qty: intOrNull(stock),
@@ -173,6 +178,15 @@ export function ProductForm({ vendorId, product, categories, defaultKind, lang, 
         </Field>
 
         <div className="grid gap-4 sm:grid-cols-3">
+          <Field label={t.currency} htmlFor="currency">
+            <select id="currency" value={currency} onChange={(e) => setCurrency(e.target.value)} className={input}>
+              {currencyOptions(currency, vendorCountry).map((c) => (
+                <option key={c} value={c}>
+                  {currencyLabel(c, lang === "te" ? "te" : "en")}
+                </option>
+              ))}
+            </select>
+          </Field>
           <Field label={t.price} htmlFor="price" hint={t.priceHelp}>
             <input id="price" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} className={input} />
           </Field>

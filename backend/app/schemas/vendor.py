@@ -5,6 +5,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from app.core.phone import normalize_phone
 from app.models.enums import (
     InquiryKind,
     InquiryStatus,
@@ -15,10 +16,19 @@ from app.models.enums import (
     VendorRole,
     VendorStatus,
 )
-from app.schemas.business import _normalize_phone, is_callable_phone
+from app.schemas.business import _normalize_phone
 from app.schemas.category import CategoryOut
+from app.schemas.common import (
+    CURRENCY_PATTERN,
+    POSTCODE_PATTERN,
+    GeoPoint,
+    country_code,
+    currency_code,
+)
 
-MAX_PRICE_CENTS = 10_000_000  # $100,000 per item: a sanity cap
+# A sanity cap in the currency's smallest unit. High enough for currencies with small units
+# (10,000,000 INR or JPY), still catches a slipped finger.
+MAX_PRICE_CENTS = 1_000_000_000
 SLUG_PATTERN = r"^[a-z0-9](?:[a-z0-9-]{1,62}[a-z0-9])$"
 # Slugs that would clash with pages under /shop or look official.
 RESERVED_SLUGS = {"new", "join", "admin", "search", "category", "c", "p", "askmitra", "help"}
@@ -68,8 +78,14 @@ class VendorBase(BaseModel):
     website: str | None = Field(default=None, max_length=500)
     instagram: str | None = Field(default=None, max_length=100)
     facebook: str | None = Field(default=None, max_length=500)
+    address_line1: str | None = Field(default=None, max_length=200)
+    address_line2: str | None = Field(default=None, max_length=200)
     city: str | None = Field(default=None, max_length=80)
-    zip_code: str | None = Field(default=None, pattern=r"^\d{5}(-\d{4})?$")
+    region: str | None = Field(default=None, max_length=80)  # state / province
+    zip_code: str | None = Field(default=None, pattern=POSTCODE_PATTERN)
+    country: str | None = Field(default=None, pattern=r"^[A-Z]{2}$")  # ISO 3166-1 alpha-2
+    # False: buyers see the area (about 1 km), not the street. For shops run from home.
+    show_exact_address: bool | None = None
     service_area: str | None = Field(default=None, max_length=200)
     offers_pickup: bool | None = None
     offers_delivery: bool | None = None
@@ -86,7 +102,10 @@ class VendorBase(BaseModel):
         "website",
         "instagram",
         "facebook",
+        "address_line1",
+        "address_line2",
         "city",
+        "region",
         "zip_code",
         "service_area",
         "policies",
@@ -96,12 +115,18 @@ class VendorBase(BaseModel):
     def _strip(cls, v: object) -> object:
         return _clean(v)
 
+    @field_validator("country", mode="before")
+    @classmethod
+    def _country(cls, v: object) -> object:
+        return country_code(v)
+
     @field_validator("phone")
     @classmethod
     def _phone(cls, v: str | None) -> str | None:
+        # Any country; stored as typed ("+91 77023 45678"). A bare 10-digit number is US/Canada.
         v = _normalize_phone(v)
-        if v is not None and not is_callable_phone(v):
-            raise ValueError("Enter a 10-digit US phone number, like 703-555-0123")
+        if v is not None and normalize_phone(v) is None:
+            raise ValueError("Enter a valid phone number with its country code")
         return v
 
     @field_validator("whatsapp")
@@ -129,6 +154,10 @@ class VendorBase(BaseModel):
 class VendorCreate(VendorBase):
     name: str = Field(min_length=2, max_length=120)
     category_id: int
+    # A real street address, checked with the geocoder, so buyers can find the shop on the map.
+    address_line1: str = Field(min_length=1, max_length=200)
+    city: str = Field(min_length=1, max_length=80)
+    country: str = Field(pattern=r"^[A-Z]{2}$")
     # Optional custom address: askmitra.ai/marketplace/<slug>. Made from the name when left out.
     slug: str | None = Field(default=None, pattern=SLUG_PATTERN)
     # Turn an existing directory entry (that this person added) into a storefront.
@@ -167,8 +196,11 @@ class VendorSummaryOut(BaseModel):
     name: str
     name_te: str | None
     city: str | None
+    country: str | None = None
     is_verified: bool
     logo_url: str | None = None
+    # The map pin; about 1 km off when the shop hides its exact address.
+    location: GeoPoint | None = None
 
 
 class VendorOut(VendorSummaryOut):
@@ -183,7 +215,13 @@ class VendorOut(VendorSummaryOut):
     website: str | None
     instagram: str | None
     facebook: str | None
+    address_line1: str | None  # hidden (None) from the public when show_exact_address is off
+    address_line2: str | None
+    region: str | None
     zip_code: str | None
+    formatted_address: str | None  # the geocoder's full address (hidden like address_line1)
+    show_exact_address: bool
+    address_verified: bool  # the address was found on the map
     service_area: str | None
     offers_pickup: bool
     offers_delivery: bool
@@ -222,6 +260,7 @@ class ProductBase(BaseModel):
     stock_qty: int | None = Field(default=None, ge=0, le=1_000_000)
     is_vegetarian: bool | None = None
     position: int | None = Field(default=None, ge=0, le=10_000)
+    currency: str | None = Field(default=None, pattern=CURRENCY_PATTERN)  # ISO 4217
 
     @field_validator(
         "title_en", "title_te", "description_en", "description_te", "price_unit", mode="before"
@@ -229,6 +268,11 @@ class ProductBase(BaseModel):
     @classmethod
     def _strip(cls, v: object) -> object:
         return _clean(v)
+
+    @field_validator("currency", mode="before")
+    @classmethod
+    def _currency(cls, v: object) -> object:
+        return currency_code(v)
 
     @field_validator("sale_mode")
     @classmethod
@@ -241,6 +285,7 @@ class ProductBase(BaseModel):
 
 class ProductCreate(ProductBase):
     kind: ProductKind = ProductKind.PRODUCT
+    currency: str = Field(default="USD", pattern=CURRENCY_PATTERN)
     status: Literal["draft", "active"] = "draft"
 
     @model_validator(mode="after")

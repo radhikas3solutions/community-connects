@@ -5,7 +5,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
 from geoalchemy2 import Geography, Geometry
 from geoalchemy2.elements import WKTElement
-from sqlalchemy import Select, cast, func, literal_column, or_, select
+from sqlalchemy import ColumnElement, Select, cast, func, literal_column, or_, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_profile, get_optional_user, get_storage, require_storage
@@ -93,6 +93,41 @@ def _like(term: str) -> str:
     return f"%{escaped}%"
 
 
+def text_match(q: str) -> tuple[ColumnElement[bool], Any]:
+    """The search filter for listings, and the tsquery (for ranking by relevance).
+
+    English: stemmed full-text search ("sarees" finds "saree"). Telugu has no Postgres
+    stemmer, so Telugu text (and partial English titles) match by substring, which the
+    trigram indexes accelerate.
+    """
+    # Literal regconfig: a bound parameter would be sent as VARCHAR, which has no cast.
+    tsquery = func.websearch_to_tsquery(literal_column("'english'::regconfig"), q)
+    pattern = _like(q)
+    clause = or_(
+        Listing.search_vector.op("@@")(tsquery),
+        Listing.title_en.ilike(pattern, escape="\\"),
+        Listing.title_te.ilike(pattern, escape="\\"),
+        Listing.description_te.ilike(pattern, escape="\\"),
+    )
+    return clause, tsquery
+
+
+def in_bbox(
+    location: Any, west: float, south: float, east: float, north: float
+) -> ColumnElement[bool]:
+    """A point column inside a map box. west > east: the box crosses the antimeridian.
+
+    Plain `location::geometry`, so the expression GIST indexes (migration 0010) apply.
+    """
+    geom = cast(location, Geometry(geometry_type=None))
+    if west <= east:
+        return geom.op("&&")(func.ST_MakeEnvelope(west, south, east, north, 4326))
+    return or_(
+        geom.op("&&")(func.ST_MakeEnvelope(west, south, 180.0, north, 4326)),
+        geom.op("&&")(func.ST_MakeEnvelope(-180.0, south, east, north, 4326)),
+    )
+
+
 @router.get("", response_model=Page[ListingOut])
 def search_listings(
     db: Session = Depends(get_db),
@@ -104,6 +139,11 @@ def search_listings(
     lat: float | None = Query(default=None, ge=-90, le=90),
     lng: float | None = Query(default=None, ge=-180, le=180),
     radius_km: float | None = Query(default=None, gt=0, le=200),
+    country: str | None = Query(default=None, pattern="^[A-Za-z]{2}$"),
+    west: float | None = Query(default=None, ge=-180, le=180),
+    south: float | None = Query(default=None, ge=-90, le=90),
+    east: float | None = Query(default=None, ge=-180, le=180),
+    north: float | None = Query(default=None, ge=-90, le=90),
     sort: str = Query(
         default="newest", pattern="^(newest|nearest|price_asc|price_desc|relevance)$"
     ),
@@ -113,6 +153,11 @@ def search_listings(
     origin = None
     if (lat is None) != (lng is None):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Provide both lat and lng")
+    box = (west, south, east, north)
+    if any(v is not None for v in box) and any(v is None for v in box):
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "Provide west, south, east and north together"
+        )
     if lat is not None and lng is not None:
         origin = WKTElement(f"POINT({lng} {lat})", srid=4326)
     elif sort == "nearest" or radius_km:
@@ -125,22 +170,14 @@ def search_listings(
     if category:
         stmt = stmt.join(Category, Listing.category_id == Category.id)
         filters.append(Category.slug == category)
+    if country:
+        filters.append(Listing.country == country.upper())
+    if west is not None and south is not None and east is not None and north is not None:
+        filters.append(in_bbox(Listing.location, west, south, east, north))
     tsquery = None
     if q and q.strip():
-        # English: stemmed full-text search ("sarees" finds "saree"). Telugu has no Postgres
-        # stemmer, so Telugu text (and partial English titles) match by substring, which the
-        # trigram indexes accelerate.
-        # Literal regconfig: a bound parameter would be sent as VARCHAR, which has no cast.
-        tsquery = func.websearch_to_tsquery(literal_column("'english'::regconfig"), q)
-        pattern = _like(q)
-        filters.append(
-            or_(
-                Listing.search_vector.op("@@")(tsquery),
-                Listing.title_en.ilike(pattern, escape="\\"),
-                Listing.title_te.ilike(pattern, escape="\\"),
-                Listing.description_te.ilike(pattern, escape="\\"),
-            )
-        )
+        clause, tsquery = text_match(q)
+        filters.append(clause)
     if origin is not None and radius_km:
         filters.append(func.ST_DWithin(Listing.location, cast(origin, Geography), radius_km * 1000))
     stmt = stmt.where(*filters)
@@ -220,6 +257,8 @@ def update_listing(
 ) -> ListingOut:
     listing = _get_owned(db, listing_id, profile)
     changes = payload.model_dump(exclude_unset=True, exclude={"location"})
+    if "currency" in changes and changes["currency"] is None:
+        changes.pop("currency")
     is_staff = profile.role in STAFF
     if "status" in changes and listing.status == ListingStatus.PENDING_REVIEW and not is_staff:
         raise HTTPException(status.HTTP_409_CONFLICT, "Listing is awaiting moderation")

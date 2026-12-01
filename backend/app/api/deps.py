@@ -17,6 +17,7 @@ from app.services.ai_listing import ClaudeListingDrafter, ListingDrafter
 from app.services.ai_menu import ClaudeMenuReader, MenuReader
 from app.services.ai_search import ClaudeSearchAgent, SearchAgent
 from app.services.billing import BillingProvider, StripeBilling
+from app.services.geocode import Geocoder, NominatimGeocoder
 from app.services.mailer import Mailer, ResendMailer
 from app.services.meta.client import HttpMetaClient, MetaClient, MockMetaClient
 from app.services.npi import HttpNpiClient, NpiClient
@@ -217,6 +218,16 @@ def _http_osm_client() -> HttpOsmClient:
 
 def get_osm_client() -> OsmClient:
     return _http_osm_client()
+
+
+@lru_cache
+def _nominatim_geocoder() -> NominatimGeocoder:
+    return NominatimGeocoder(get_settings())
+
+
+def get_geocoder() -> Geocoder:
+    """Address check for shops. Tests override this with FakeGeocoder (no network)."""
+    return _nominatim_geocoder()
 
 
 @lru_cache

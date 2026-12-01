@@ -31,6 +31,7 @@ export default async function NewProductPage() {
       </h1>
       <ProductForm
         vendorId={vendor.id}
+        vendorCountry={vendor.country}
         categories={cats.data}
         defaultKind={DEFAULT_KIND[vendor.category?.slug ?? ""] ?? "product"}
         lang={lang}

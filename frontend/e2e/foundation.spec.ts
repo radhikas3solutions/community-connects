@@ -117,4 +117,19 @@ test.describe("Vendor marketplace", () => {
     const res = await page.goto("/shop/some-shop/123", { waitUntil: "commit" });
     expect(res?.url()).toMatch(/\/marketplace\/some-shop\/123$/);
   });
+
+  test("map page shows shops and classifieds near the visitor", async ({ page }) => {
+    await page.goto("/map?lat=17.385&lng=78.4867&z=11");
+    await expect(page.getByRole("heading", { level: 1, name: "Near you on the map" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Shops" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "📍 Near me" })).toBeVisible();
+    await expect(page.getByRole("combobox", { name: "Go to a town or area" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 2, name: /In this area/ })).toBeVisible();
+  });
+
+  test("header links to the map", async ({ page }) => {
+    await page.goto("/");
+    await page.locator('header a[href="/map"]:visible').first().click();
+    await expect(page).toHaveURL(/\/map$/);
+  });
 });

@@ -92,7 +92,7 @@ class Business(TimestampMixin, Base):
     # Street address only for businesses; individuals give just a city / service area.
     address: Mapped[str | None] = mapped_column(String(200))
     city: Mapped[str | None] = mapped_column(String(80))
-    zip_code: Mapped[str | None] = mapped_column(String(10))
+    zip_code: Mapped[str | None] = mapped_column(String(16))
     service_area: Mapped[str | None] = mapped_column(String(200))  # "Ashburn, Sterling, Herndon"
     hours: Mapped[str | None] = mapped_column(String(200))  # free text: "Mon-Sat 11am-10pm"
     languages: Mapped[list[str]] = mapped_column(

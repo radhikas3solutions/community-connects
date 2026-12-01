@@ -11,6 +11,7 @@ import logging
 import uuid
 from collections.abc import Iterable, Sequence
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 from fastapi import (
     APIRouter,
@@ -22,11 +23,25 @@ from fastapi import (
     UploadFile,
     status,
 )
-from sqlalchemy import Select, func, literal_column, or_, select
+from geoalchemy2 import Geography, Geometry
+from geoalchemy2.elements import WKTElement
+from sqlalchemy import (
+    ColumnElement,
+    Float,
+    Numeric,
+    Select,
+    case,
+    cast,
+    func,
+    literal_column,
+    or_,
+    select,
+)
 from sqlalchemy.orm import Session
 
 from app.api.deps import (
     get_current_profile,
+    get_geocoder,
     get_mailer,
     get_optional_user,
     get_storage,
@@ -60,7 +75,7 @@ from app.models.enums import (
     VendorStatus,
 )
 from app.models.vendor import VendorMember
-from app.schemas.common import Page
+from app.schemas.common import GeoPoint, Page
 from app.schemas.vendor import (
     InquiryCreate,
     InquiryOut,
@@ -76,6 +91,13 @@ from app.schemas.vendor import (
     VendorSummaryOut,
     VendorUpdate,
     slugify,
+)
+from app.services.geocode import (
+    AddressNotFound,
+    AddressQuery,
+    Geocoder,
+    GeocoderUnavailable,
+    point_lat_lng,
 )
 from app.services.mailer import Mailer
 from app.services.storage import PhotoStorage
@@ -102,6 +124,12 @@ DASHBOARD_STATUSES = (
 )
 # What shoppers can open: sold-out items stay visible ("Sold out") so shared links still work.
 PUBLIC_PRODUCT_STATUSES = (ProductStatus.ACTIVE, ProductStatus.SOLD_OUT)
+ADDRESS_FIELDS = ("address_line1", "address_line2", "city", "region", "zip_code", "country")
+# Shops that hide their exact address show on the map rounded to 2 decimals (about 1 km).
+FUZZ_PRECISION = 2
+ADDRESS_NOT_FOUND = "We couldn't find that address. Check the street, city and postcode."
+GEOCODER_DOWN = "Address check isn't available right now. Please try again in a minute."
+ADDRESS_REQUIRED = "Add your shop's street address so buyers can find you on the map"
 
 
 # ---------------------------------------------------------------- helpers
@@ -134,6 +162,36 @@ def _vendor_paths(vendor: Vendor) -> list[str | None]:
     return [vendor.logo_path, vendor.banner_path]
 
 
+def _vendor_point(vendor: Vendor, *, exact: bool = False) -> GeoPoint | None:
+    """The shop's map pin; rounded to about 1 km unless it shows its exact address (or `exact`)."""
+    point = point_lat_lng(vendor.location)
+    if point is None:
+        return None
+    lat, lng = point
+    if not (exact or vendor.show_exact_address):
+        lat, lng = round(lat, FUZZ_PRECISION), round(lng, FUZZ_PRECISION)
+    return GeoPoint(lat=lat, lng=lng)
+
+
+def vendor_public_lat_lng() -> tuple[ColumnElement[float], ColumnElement[float]]:
+    """SQL for the pin buyers see: (lat, lng), rounded when the shop hides its exact address.
+
+    Distance and map-box filters use these, so they can't be used to pin down a hidden address.
+    """
+    geom = cast(Vendor.location, Geometry(geometry_type=None))
+
+    def public(coord: ColumnElement[float]) -> ColumnElement[float]:
+        fuzzed = cast(func.round(cast(coord, Numeric), FUZZ_PRECISION), Float)
+        return case((Vendor.show_exact_address.is_(True), coord), else_=fuzzed)
+
+    return public(func.ST_Y(geom)), public(func.ST_X(geom))
+
+
+def vendor_public_point() -> ColumnElement[Any]:
+    lat, lng = vendor_public_lat_lng()
+    return cast(func.ST_SetSRID(func.ST_MakePoint(lng, lat), 4326), Geography)
+
+
 def _summary(vendor: Vendor, urls: dict[str, str]) -> VendorSummaryOut:
     return VendorSummaryOut(
         id=vendor.id,
@@ -141,8 +199,10 @@ def _summary(vendor: Vendor, urls: dict[str, str]) -> VendorSummaryOut:
         name=vendor.name,
         name_te=vendor.name_te,
         city=vendor.city,
+        country=vendor.country,
         is_verified=vendor.is_verified,
         logo_url=urls.get(vendor.logo_path or ""),
+        location=_vendor_point(vendor),
     )
 
 
@@ -163,6 +223,7 @@ def _vendor_out(
     if not can_edit:
         count_stmt = count_stmt.where(Product.plan_hidden.is_(False))
     product_count = db.scalar(count_stmt)
+    show_street = vendor.show_exact_address or can_edit
     out = VendorOut(
         **_summary(vendor, urls).model_dump(),
         status=vendor.status,
@@ -176,7 +237,13 @@ def _vendor_out(
         website=vendor.website,
         instagram=vendor.instagram,
         facebook=vendor.facebook,
+        address_line1=vendor.address_line1 if show_street else None,
+        address_line2=vendor.address_line2 if show_street else None,
+        region=vendor.region,
         zip_code=vendor.zip_code,
+        formatted_address=vendor.formatted_address if show_street else None,
+        show_exact_address=vendor.show_exact_address,
+        address_verified=vendor.address_verified_at is not None,
         service_area=vendor.service_area,
         offers_pickup=vendor.offers_pickup,
         offers_delivery=vendor.offers_delivery,
@@ -190,6 +257,7 @@ def _vendor_out(
     )
     if can_edit:
         out.can_edit = True
+        out.location = _vendor_point(vendor, exact=True)
         out.my_role = _role(vendor, viewer)
         out.review_note = vendor.review_note
         out.new_inquiries = (
@@ -364,6 +432,53 @@ def _like(term: str) -> str:
     return f"%{escaped}%"
 
 
+def _locate(vendor: Vendor, geocoder: Geocoder) -> None:
+    """Find the shop's address on the map; 422 when it can't be found.
+
+    Keeps what the vendor typed, filling in a blank region or postcode from the match.
+    Without a street, city and country the shop has no pin (update_vendor then asks for one).
+    """
+    if not (vendor.address_line1 and vendor.city and vendor.country):
+        vendor.location = None
+        vendor.formatted_address = None
+        vendor.address_verified_at = None
+        return
+    query = AddressQuery(
+        line1=vendor.address_line1,
+        line2=vendor.address_line2,
+        city=vendor.city,
+        region=vendor.region,
+        postcode=vendor.zip_code,
+        country=vendor.country,
+    )
+    try:
+        found = geocoder.geocode(query)
+    except AddressNotFound as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, ADDRESS_NOT_FOUND) from exc
+    except GeocoderUnavailable as exc:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, GEOCODER_DOWN) from exc
+    vendor.location = WKTElement(f"POINT({found.lng} {found.lat})", srid=4326)
+    vendor.formatted_address = (found.formatted or "")[:300] or None
+    vendor.address_verified_at = datetime.now(UTC)
+    if not vendor.region and found.region:
+        vendor.region = found.region[:80]
+    if not vendor.zip_code and found.postcode:
+        vendor.zip_code = found.postcode[:16]
+    if found.country_code and len(found.country_code) == 2:
+        vendor.country = found.country_code
+
+
+def vendor_text_match(q: str) -> ColumnElement[bool]:
+    """The shop search filter: English full text, or the name (either language) by substring."""
+    tsquery = func.websearch_to_tsquery(literal_column("'english'::regconfig"), q)
+    pattern = _like(q)
+    return or_(
+        Vendor.search_vector.op("@@")(tsquery),
+        Vendor.name.ilike(pattern, escape="\\"),
+        Vendor.name_te.ilike(pattern, escape="\\"),
+    )
+
+
 def _check_contact(vendor: Vendor) -> None:
     if not (vendor.phone or vendor.whatsapp or vendor.email):
         raise HTTPException(
@@ -382,10 +497,31 @@ def list_vendors(
     q: str | None = Query(default=None, max_length=100),
     category: str | None = Query(default=None, description="Shop category slug"),
     city: str | None = Query(default=None, max_length=80),
+    country: str | None = Query(default=None, pattern="^[A-Za-z]{2}$"),
+    lat: float | None = Query(default=None, ge=-90, le=90),
+    lng: float | None = Query(default=None, ge=-180, le=180),
+    radius_km: float | None = Query(default=None, gt=0, le=200),
     limit: int = Query(default=24, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
 ) -> Page[VendorSummaryOut]:
+    if (lat is None) != (lng is None):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Provide both lat and lng")
+    if radius_km and lat is None:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "Provide lat and lng with radius_km"
+        )
     stmt = select(Vendor).where(Vendor.status == VendorStatus.ACTIVE)
+    if country:
+        stmt = stmt.where(Vendor.country == country.upper())
+    origin = None
+    if lat is not None and lng is not None:
+        origin = cast(WKTElement(f"POINT({lng} {lat})", srid=4326), Geography)
+        if radius_km:
+            stmt = stmt.where(
+                # Indexed pre-filter on the stored point, then the exact test on the public pin.
+                func.ST_DWithin(Vendor.location, origin, (radius_km + 2) * 1000),
+                func.ST_DWithin(vendor_public_point(), origin, radius_km * 1000),
+            )
     if category:
         stmt = stmt.join(Category, Vendor.category_id == Category.id).where(
             Category.slug == category
@@ -399,16 +535,10 @@ def list_vendors(
             )
         )
     if q and q.strip():
-        tsquery = func.websearch_to_tsquery(literal_column("'english'::regconfig"), q)
-        pattern = _like(q)
-        stmt = stmt.where(
-            or_(
-                Vendor.search_vector.op("@@")(tsquery),
-                Vendor.name.ilike(pattern, escape="\\"),
-                Vendor.name_te.ilike(pattern, escape="\\"),
-            )
-        )
+        stmt = stmt.where(vendor_text_match(q))
     total = db.scalar(select(func.count()).select_from(stmt.order_by(None).subquery())) or 0
+    if origin is not None:
+        stmt = stmt.order_by(func.ST_Distance(vendor_public_point(), origin).asc().nulls_last())
     stmt = stmt.order_by(Vendor.is_verified.desc(), func.lower(Vendor.name))
     rows = db.scalars(stmt.limit(limit).offset(offset)).unique().all()
     urls = _sign(storage, [v.logo_path for v in rows])
@@ -469,6 +599,7 @@ def create_vendor(
     db: Session = Depends(get_db),
     profile: Profile = Depends(get_current_profile),
     storage: PhotoStorage | None = Depends(get_storage),
+    geocoder: Geocoder = Depends(get_geocoder),
 ) -> VendorOut:
     _validate_shop_category(db, payload.category_id)
     owned = db.scalar(
@@ -492,6 +623,7 @@ def create_vendor(
 
     data = payload.model_dump(exclude={"slug"}, exclude_none=True)
     vendor = Vendor(**data, slug=payload.slug or _free_slug(db, payload.name))
+    _locate(vendor, geocoder)
     vendor.members.append(VendorMember(profile_id=profile.id, role=VendorRole.OWNER))
     if _is_staff(profile):
         vendor.status = VendorStatus.ACTIVE
@@ -510,6 +642,7 @@ def update_vendor(
     db: Session = Depends(get_db),
     profile: Profile = Depends(get_current_profile),
     storage: PhotoStorage | None = Depends(get_storage),
+    geocoder: Geocoder = Depends(get_geocoder),
 ) -> VendorOut:
     vendor = _get_editable_vendor(db, vendor_id, profile)
     changes = payload.model_dump(exclude_unset=True)
@@ -524,12 +657,18 @@ def update_vendor(
             changes.pop("slug")
         elif _slug_taken(db, changes["slug"], exclude=vendor.id):
             raise HTTPException(status.HTTP_409_CONFLICT, "That shop address is taken")
-    for flag in ("offers_pickup", "offers_delivery", "offers_shipping"):
+    for flag in ("offers_pickup", "offers_delivery", "offers_shipping", "show_exact_address"):
         if flag in changes and changes[flag] is None:
             changes.pop(flag)
+    moved = any(k in changes and changes[k] != getattr(vendor, k) for k in ADDRESS_FIELDS)
     for key, value in changes.items():
         setattr(vendor, key, value)
     _check_contact(vendor)
+    if moved:
+        _locate(vendor, geocoder)
+    if vendor.location is None and not _is_staff(profile):
+        # Shops from before addresses were required add one on their next edit.
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, ADDRESS_REQUIRED)
     if vendor.status == VendorStatus.REJECTED and not _is_staff(profile):
         vendor.status = VendorStatus.PENDING_REVIEW  # edited after rejection: resubmit
     db.commit()
@@ -831,6 +970,7 @@ def search_products(
     vendor: str | None = Query(default=None, description="Shop slug"),
     kind: ProductKind | None = None,
     city: str | None = Query(default=None, max_length=80),
+    country: str | None = Query(default=None, pattern="^[A-Za-z]{2}$"),
     min_price: int | None = Query(default=None, ge=0, description="Cents"),
     max_price: int | None = Query(default=None, ge=0, description="Cents"),
     sort: str = Query(default="newest", pattern="^(newest|price_asc|price_desc|relevance|shop)$"),
@@ -855,6 +995,8 @@ def search_products(
                 Vendor.service_area.ilike(pattern, escape="\\"),
             )
         )
+    if country:
+        stmt = stmt.where(Vendor.country == country.upper())
     if featured:
         stmt = stmt.where(boosted())
     if min_price is not None:
@@ -930,7 +1072,7 @@ def update_product(
     changes = payload.model_dump(exclude_unset=True)
     if "category_id" in changes:
         _validate_shop_category(db, changes["category_id"])
-    for key in ("kind", "sale_mode", "status", "position"):
+    for key in ("kind", "sale_mode", "status", "position", "currency"):
         if key in changes and changes[key] is None:
             changes.pop(key)
     was_public = product.status in PUBLIC_PRODUCT_STATUSES

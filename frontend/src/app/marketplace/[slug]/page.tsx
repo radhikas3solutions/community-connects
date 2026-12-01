@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { countryName } from "@/lib/geo";
 import { notFound } from "next/navigation";
 import { ProductCard } from "@/components/ProductCard";
 import { ButtonLink } from "@/components/ui/Button";
@@ -138,6 +139,45 @@ export default async function StorefrontPage({ params }: { params: Params }) {
               <section lang={lang === "te" && v.about_te ? "te" : "en"}>
                 <h2 className="mb-2 text-lg font-bold">{s.about}</h2>
                 <p className="whitespace-pre-line text-sm">{about}</p>
+              </section>
+            )}
+            {(v.location || v.city) && (
+              <section aria-labelledby="where-heading" className="text-sm">
+                <h2 id="where-heading" className="mb-2 text-lg font-bold" lang={lang}>
+                  📍 {s.location}
+                </h2>
+                <p>
+                  {v.address_line1
+                    ? [v.address_line1, v.address_line2, v.city, [v.region, v.zip_code].filter(Boolean).join(" "), countryName(v.country)]
+                        .filter(Boolean)
+                        .join(", ")
+                    : [v.city, v.region, countryName(v.country)].filter(Boolean).join(", ")}
+                </p>
+                {!v.address_line1 && v.location && (
+                  <p className="mt-1 text-xs text-muted" lang={lang}>
+                    {s.areaOnly}
+                  </p>
+                )}
+                {v.location && (
+                  <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+                    <Link
+                      href={`/map?lat=${v.location.lat}&lng=${v.location.lng}&z=15&show=vendors`}
+                      className="font-semibold text-brand-700 hover:underline"
+                    >
+                      {s.seeOnMap}
+                    </Link>
+                    {v.address_line1 && (
+                      <a
+                        href={`https://www.google.com/maps/dir/?api=1&destination=${v.location.lat},${v.location.lng}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-semibold text-brand-700 hover:underline"
+                      >
+                        🧭 {s.directions}
+                      </a>
+                    )}
+                  </p>
+                )}
               </section>
             )}
             {v.service_area && (

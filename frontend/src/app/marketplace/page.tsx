@@ -59,9 +59,14 @@ export default async function ShopPage({ searchParams }: { searchParams: SearchP
             {s.subtitle}
           </p>
         </div>
-        <ButtonLink href="/vendor" variant="secondary">
-          🏪 {s.sellCta}
-        </ButtonLink>
+        <div className="flex flex-wrap gap-2">
+          <ButtonLink href={`/map?show=vendors${params.q ? `&q=${encodeURIComponent(params.q)}` : ""}`} variant="secondary">
+            {t.map.openMap}
+          </ButtonLink>
+          <ButtonLink href="/vendor" variant="secondary">
+            🏪 {s.sellCta}
+          </ButtonLink>
+        </div>
       </div>
 
       <form action="/marketplace" className="mb-6 grid gap-2 md:grid-cols-[1fr_auto_auto_auto_auto]" role="search">

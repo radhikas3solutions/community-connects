@@ -7,6 +7,7 @@ A vendor (a saree boutique, a jeweller, a caterer, a restaurant) has a public st
 import uuid
 from datetime import date, datetime
 
+from geoalchemy2 import Geography
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
@@ -52,6 +53,7 @@ class Vendor(TimestampMixin, Base):
     __tablename__ = "vendors"
     __table_args__ = (
         Index("ix_vendors_status_name", "status", "name"),
+        Index("ix_vendors_country", "country"),
         Index("ix_vendors_search_vector", "search_vector", postgresql_using="gin"),
         Index(
             "ix_vendors_name_trgm",
@@ -91,8 +93,19 @@ class Vendor(TimestampMixin, Base):
     instagram: Mapped[str | None] = mapped_column(String(100))  # handle, without "@"
     facebook: Mapped[str | None] = mapped_column(String(500))
 
+    # The shop's street address, checked with the geocoder (app/services/geocode.py) and
+    # pinned on the map. Shops working from home can hide the street from the public
+    # (show_exact_address=false): buyers then see the area, fuzzed to about 1 km.
+    address_line1: Mapped[str | None] = mapped_column(String(200))
+    address_line2: Mapped[str | None] = mapped_column(String(200))
     city: Mapped[str | None] = mapped_column(String(80))
-    zip_code: Mapped[str | None] = mapped_column(String(10))
+    region: Mapped[str | None] = mapped_column(String(80))  # state / province
+    zip_code: Mapped[str | None] = mapped_column(String(16))
+    country: Mapped[str | None] = mapped_column(String(2))  # ISO 3166-1 alpha-2
+    formatted_address: Mapped[str | None] = mapped_column(String(300))
+    location = mapped_column(Geography(geometry_type="POINT", srid=4326, spatial_index=True))
+    address_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    show_exact_address: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
     service_area: Mapped[str | None] = mapped_column(String(200))
     offers_pickup: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
     offers_delivery: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")

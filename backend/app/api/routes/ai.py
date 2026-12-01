@@ -159,6 +159,7 @@ def build_listing(
         ai_confidence=Decimal(str(round(min(max(draft.confidence, 0.0), 1.0), 3))),
         city=profile.city,
         zip_code=profile.zip_code,
+        country=profile.country,
     )
 
 

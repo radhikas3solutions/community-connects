@@ -23,6 +23,12 @@ class Settings(BaseSettings):
     default_lng: float = -77.3064
     default_radius_km: float = 40.0
 
+    # Address check for shops (OpenStreetMap Nominatim). Its usage policy asks for a
+    # User-Agent that identifies the app; point GEOCODER_URL at a self-hosted Nominatim or a
+    # paid provider with the same API when traffic grows.
+    geocoder_url: str = "https://nominatim.openstreetmap.org"
+    geocoder_user_agent: str = "AskMitra/1.0 (+https://askmitra.ai)"
+
     # Supabase Storage (listing photos). The service-role key is server-only: it bypasses RLS,
     # so it must never reach the browser. Photos are stored in a private bucket and served
     # through short-lived signed URLs.

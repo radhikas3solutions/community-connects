@@ -48,7 +48,15 @@ export default async function ListingsPage({ searchParams }: { searchParams: Sea
 
   return (
     <Container className="py-8">
-      <h1 className="mb-6 text-3xl font-bold">{t.browse.title}</h1>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-3xl font-bold">{t.browse.title}</h1>
+        <Link
+          href={`/map?show=listings${params.q ? `&q=${encodeURIComponent(params.q)}` : ""}`}
+          className="rounded-full border border-line bg-surface px-4 py-2 text-sm font-medium hover:bg-brand-50"
+        >
+          {t.map.openMap}
+        </Link>
+      </div>
 
       <form action="/listings" className="mb-4 flex gap-2" role="search">
         {params.listing_type && <input type="hidden" name="listing_type" value={params.listing_type} />}
