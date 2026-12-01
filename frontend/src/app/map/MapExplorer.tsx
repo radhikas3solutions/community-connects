@@ -136,9 +136,9 @@ export function MapExplorer({
         draw(data);
       })
       .catch(() => {
-        if (id === request.current) setNotice(t.failed);
+        if (id === request.current) setNotice(t.pinsFailed);
       });
-  }, [draw, kind, query, t.failed]);
+  }, [draw, kind, query, t.pinsFailed]);
 
   // Keep the latest refresh for the map's own event listener.
   const refreshRef = useRef(refresh);
@@ -258,7 +258,8 @@ export function MapExplorer({
       </div>
 
       <div className="relative h-[60vh] min-h-80 overflow-hidden rounded-[var(--radius-card)] border border-line bg-brand-50">
-        <div ref={box} className="absolute inset-0" data-testid="map" />
+        {/* MapLibre makes its container position:relative, so size it with h-full, not inset-0. */}
+        <div ref={box} className="h-full w-full" data-testid="map" />
         {status !== "ready" && (
           <p role="status" className="absolute inset-0 grid place-items-center p-4 text-center text-muted">
             {status === "failed" ? t.failed : t.loading}
