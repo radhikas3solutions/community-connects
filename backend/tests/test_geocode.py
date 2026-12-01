@@ -47,7 +47,7 @@ def _geocoder(handler) -> tuple[NominatimGeocoder, list[httpx2.Request]]:  # typ
         transport=httpx2.MockTransport(record),
         headers={"User-Agent": settings.geocoder_user_agent},
     )
-    return NominatimGeocoder(settings, client), seen
+    return NominatimGeocoder(settings, client, pause=lambda _s: None), seen
 
 
 def test_parse_result_normalizes_address() -> None:
@@ -83,10 +83,26 @@ def test_structured_search_request() -> None:
     params = request.url.params
     assert params["format"] == "jsonv2" and params["addressdetails"] == "1"
     assert params["limit"] == "1"
-    assert params["street"] == "44050 Ashburn Plaza, Suite 120"
+    assert params["street"] == "44050 Ashburn Plaza"  # the suite line only stops matches
     assert params["city"] == "Ashburn" and params["state"] == "VA"
     assert params["postalcode"] == "20147" and params["countrycodes"] == "us"
     assert request.headers["User-Agent"] == "AskMitra-test/1"
+
+
+def test_falls_back_to_free_text() -> None:
+    # Structured search finds nothing (as for "Road No 36, Hyderabad"); free text does.
+    geocoder, seen = _geocoder(
+        lambda r: httpx2.Response(200, json=[HOUSE] if "q" in r.url.params else [])
+    )
+    found = geocoder.geocode(QUERY)
+    assert found.city == "Hyderabad"
+    assert len(seen) == 2 and "street" in seen[0].url.params
+    assert seen[1].url.params["q"].startswith(QUERY.line1)
+    # A town-only match on the way doesn't count: it keeps trying, then gives up.
+    geocoder, seen = _geocoder(lambda r: httpx2.Response(200, json=[{**HOUSE, "place_rank": 16}]))
+    with pytest.raises(AddressNotFound):
+        geocoder.geocode(QUERY)
+    assert len(seen) >= 2
 
 
 def test_no_match_and_errors() -> None:

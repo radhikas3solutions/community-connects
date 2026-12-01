@@ -11,6 +11,8 @@ would put the shop's pin in the middle of town.
 import logging
 import re
 import struct
+import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, Protocol
 
@@ -114,26 +116,52 @@ def point_lat_lng(element: object) -> tuple[float, float] | None:
 
 
 class NominatimGeocoder:
-    def __init__(self, settings: Settings, client: httpx2.Client | None = None) -> None:
+    def __init__(
+        self,
+        settings: Settings,
+        client: httpx2.Client | None = None,
+        pause: Callable[[float], None] = time.sleep,
+    ) -> None:
+        self._pause = pause
         self._url = settings.geocoder_url.rstrip("/") + "/search"
         self._client = client or httpx2.Client(
             timeout=TIMEOUT_S, headers={"User-Agent": settings.geocoder_user_agent}
         )
 
     def geocode(self, address: AddressQuery) -> GeocodeResult:
-        street = ", ".join(p for p in (address.line1, address.line2) if p)
-        params = {
-            "format": "jsonv2",
-            "addressdetails": "1",
-            "limit": "1",
-            "street": street,
-            "city": address.city,
-            "countrycodes": address.country.lower(),
-        }
+        """Try a structured search first, then free text: OpenStreetMap often names Indian roads
+        differently ("Road No 36" vs "Road Number 36") and structured search gives up on those.
+
+        The unit / floor / landmark line is left out: it rarely exists in OpenStreetMap and only
+        stops a match. Searches are a second apart, as Nominatim's usage policy asks.
+        """
+        base = {"format": "jsonv2", "addressdetails": "1", "limit": "1"}
+        country = {"countrycodes": address.country.lower()}
+        structured = {**base, **country, "street": address.line1, "city": address.city}
         if address.region:
-            params["state"] = address.region
+            structured["state"] = address.region
         if address.postcode:
-            params["postalcode"] = address.postcode
+            structured["postalcode"] = address.postcode
+        full = ", ".join(
+            p for p in (address.line1, address.city, address.region, address.postcode) if p
+        )
+        short = f"{address.line1}, {address.city}"
+        attempts = [structured, {**base, **country, "q": full}]
+        if short != full:
+            attempts.append({**base, **country, "q": short})
+
+        for i, params in enumerate(attempts):
+            if i:
+                self._pause(1.0)
+            items = self._search(params)
+            if items:
+                try:
+                    return parse_result(items[0])
+                except AddressNotFound:
+                    continue  # too vague (just the town): try the next way
+        raise AddressNotFound("No match")
+
+    def _search(self, params: dict[str, str]) -> list[dict[str, Any]]:
         try:
             r = self._client.get(self._url, params=params)
         except httpx2.HTTPError as exc:
@@ -146,9 +174,7 @@ class NominatimGeocoder:
             items = r.json()
         except ValueError as exc:
             raise GeocoderUnavailable("The geocoder sent a response we couldn't read") from exc
-        if not isinstance(items, list) or not items:
-            raise AddressNotFound("No match")
-        return parse_result(items[0])
+        return items if isinstance(items, list) else []
 
 
 class FakeGeocoder:
