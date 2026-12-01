@@ -27,6 +27,7 @@ from app.core.config import Settings
 log = logging.getLogger(__name__)
 
 TIMEOUT_S = 6
+MIN_PLACE_NAME_RANK = 8  # a whole state is the vaguest place Ask Mitra searches around
 MIN_PLACE_RANK = 26  # 26 = street, 30 = house / building
 MIN_AREA_RANK = 5  # anything from a state / large region down; postcodes are ~21-25
 US_ZIP = re.compile(r"^\d{5}(-\d{4})?$")
@@ -59,6 +60,7 @@ class GeocodeResult:
     region: str | None = None
     postcode: str | None = None
     country_code: str | None = None  # upper case
+    rank: int = 30  # Nominatim place_rank: 8 state, 12 county, 16 city, 26 street, 30 house
 
 
 class Geocoder(Protocol):
@@ -67,6 +69,8 @@ class Geocoder(Protocol):
     def geocode_area(
         self, postcode: str | None, city: str | None, country: str | None = None
     ) -> GeocodeResult: ...
+
+    def geocode_place(self, text: str) -> GeocodeResult: ...
 
 
 def area_country(postcode: str | None, country: str | None) -> str | None:
@@ -110,6 +114,7 @@ def parse_result(item: dict[str, Any], min_rank: int = MIN_PLACE_RANK) -> Geocod
         region=_first(details, _REGION_KEYS),
         postcode=_first(details, ("postcode",)),
         country_code=country.upper() if isinstance(country, str) and country else None,
+        rank=rank,
     )
 
 
@@ -209,6 +214,18 @@ class NominatimGeocoder:
                     continue
         raise AddressNotFound("No match")
 
+    def geocode_place(self, text: str) -> GeocodeResult:
+        """Any named place, in free text: "Edison, NJ", "Jersey City", "08820", "New Jersey".
+        A state is the vaguest match accepted (place_rank 8)."""
+        text = " ".join((text or "").split())[:120]
+        if not text:
+            raise AddressNotFound("No place")
+        params = {"format": "jsonv2", "addressdetails": "1", "limit": "1", "q": text}
+        items = self._search(params)
+        if not items:
+            raise AddressNotFound("No match")
+        return parse_result(items[0], min_rank=MIN_PLACE_NAME_RANK)
+
     def _search(self, params: dict[str, str]) -> list[dict[str, Any]]:
         try:
             r = self._client.get(self._url, params=params)
@@ -243,6 +260,16 @@ class FakeGeocoder:
         self.areas = areas or {}
         self.calls: list[AddressQuery] = []
         self.area_calls: list[tuple[str | None, str | None, str | None]] = []
+        self.place_calls: list[str] = []
+
+    def geocode_place(self, text: str) -> GeocodeResult:
+        self.place_calls.append(text)
+        if self.unavailable:
+            raise GeocoderUnavailable("down")
+        if not text or text in self.unknown:
+            raise AddressNotFound("No match")
+        lat, lng = self.areas.get(text, self.point)
+        return GeocodeResult(lat=lat, lng=lng, formatted=text, city=text, rank=16)
 
     def geocode_area(
         self, postcode: str | None, city: str | None, country: str | None = None

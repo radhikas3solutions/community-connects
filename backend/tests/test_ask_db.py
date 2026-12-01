@@ -7,7 +7,8 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select, update
 
-from app.api.deps import get_search_agent
+from app.api.deps import get_geocoder, get_search_agent
+from app.api.routes.ask import coverage, place_radius_km
 from app.core.config import Settings, get_settings
 from app.db.session import get_sessionmaker
 from app.models import AIUsage, Category, Profile
@@ -23,6 +24,7 @@ from app.services.ai_search import (
     build_system,
     run_tool,
 )
+from app.services.geocode import FakeGeocoder
 from tests.conftest import auth_header, make_token
 
 pytestmark = pytest.mark.db
@@ -220,3 +222,47 @@ def test_system_prompt_lists_categories_and_language() -> None:
     assert "- furniture: Furniture" in system
     assert "Site language: Telugu. Today's date: 2026-11-18." in system
     assert "{" not in system.split("Directory categories")[1]
+
+
+def test_search_near_a_named_place(ask: tuple[TestClient, FakeAgent]) -> None:
+    """A place in another state finds nothing there and says so; it never falls back."""
+    client, fake = ask
+    # Entries are geocoded on save; the fake puts everything in Ashburn unless told otherwise.
+    client.app.dependency_overrides[get_geocoder] = lambda: FakeGeocoder(  # type: ignore[attr-defined]
+        areas={"Edison, NJ": (40.519, -74.412)}, unknown={"Nowhere, ZZ"}
+    )
+    _, staff = _user(client, UserRole.ADMIN)
+    _, member = _user(client)
+    tandoor = _add(
+        client,
+        staff,
+        name="Ashburn Tandoor",
+        description_en="Restaurant · Indian",
+        phone="7035550177",
+        city="Ashburn",
+        category_id=_category_id("restaurants"),
+    )
+    seen: dict[str, dict] = {}
+
+    def script(tools: SearchTools) -> SearchAnswer:
+        args = {"query": "indian", "category_slug": "restaurants", "language": None, "towns": []}
+        seen["nj"] = tools.search_directory(SearchDirectoryArgs(**args, near_place="Edison, NJ"))
+        seen["va"] = tools.search_directory(SearchDirectoryArgs(**args, near_place="Ashburn, VA"))
+        seen["bad"] = tools.search_directory(SearchDirectoryArgs(**args, near_place="Nowhere, ZZ"))
+        return SearchAnswer(reply="None near Edison yet.", business_ids=[], listing_ids=[])
+
+    fake.script = script
+    r = client.post(URL, json=_ask("good indian restaurant in edison nj"), headers=member)
+    assert r.status_code == 200, r.text
+    assert seen["nj"]["total"] == 0 and seen["nj"]["results"] == []
+    assert "Do not suggest entries from other areas" in seen["nj"]["note"]
+    assert "Northern Virginia" in seen["nj"]["note"]
+    [hit] = seen["va"]["results"]
+    assert hit["id"] == tandoor and hit["distance_km"] is not None and hit["distance_km"] < 1
+    assert seen["bad"]["total"] == 0 and "Couldn't find" in seen["bad"]["note"]
+
+
+def test_place_radius_and_coverage() -> None:
+    assert place_radius_km(16) == 25 and place_radius_km(12) == 50 and place_radius_km(8) == 150
+    text = coverage()
+    assert text.startswith("Northern Virginia") and "Edison" in text and "Jersey City" in text
