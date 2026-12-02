@@ -158,24 +158,16 @@ export default async function StorefrontPage({ params }: { params: Params }) {
                     {s.areaOnly}
                   </p>
                 )}
-                {v.location && (
+                {v.location && v.address_line1 && (
                   <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
-                    <Link
-                      href={`/map?lat=${v.location.lat}&lng=${v.location.lng}&z=15&show=vendors`}
+                    <a
+                      href={`https://www.google.com/maps/dir/?api=1&destination=${v.location.lat},${v.location.lng}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
                       className="font-semibold text-brand-700 hover:underline"
                     >
-                      {s.seeOnMap}
-                    </Link>
-                    {v.address_line1 && (
-                      <a
-                        href={`https://www.google.com/maps/dir/?api=1&destination=${v.location.lat},${v.location.lng}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="font-semibold text-brand-700 hover:underline"
-                      >
-                        🧭 {s.directions}
-                      </a>
-                    )}
+                      🧭 {s.directions}
+                    </a>
                   </p>
                 )}
               </section>

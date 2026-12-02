@@ -60,9 +60,6 @@ export default async function ShopPage({ searchParams }: { searchParams: SearchP
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <ButtonLink href={`/map?show=vendors${params.q ? `&q=${encodeURIComponent(params.q)}` : ""}`} variant="secondary">
-            {t.map.openMap}
-          </ButtonLink>
           <ButtonLink href="/vendor" variant="secondary">
             🏪 {s.sellCta}
           </ButtonLink>

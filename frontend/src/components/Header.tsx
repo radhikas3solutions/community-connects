@@ -23,9 +23,6 @@ export function Header({ t, lang, signedIn }: { t: Dictionary; lang: Language; s
           <Link href="/marketplace" className="rounded-full px-3 py-2 hover:bg-brand-50">
             {t.nav.shop}
           </Link>
-          <Link href="/map" className="rounded-full px-3 py-2 hover:bg-brand-50">
-            🗺️ {t.nav.map}
-          </Link>
           <Link href="/directory" className="rounded-full px-3 py-2 hover:bg-brand-50">
             {t.nav.directory}
           </Link>
@@ -62,9 +59,6 @@ export function Header({ t, lang, signedIn }: { t: Dictionary; lang: Language; s
             </Link>
             <Link href="/marketplace" className="shrink-0 rounded-full px-2.5 py-1.5 hover:bg-brand-50">
               {t.nav.shop}
-            </Link>
-            <Link href="/map" className="shrink-0 rounded-full px-2.5 py-1.5 hover:bg-brand-50">
-              🗺️ {t.nav.map}
             </Link>
             <Link href="/directory" className="shrink-0 rounded-full px-2.5 py-1.5 hover:bg-brand-50">
               {t.nav.directory}

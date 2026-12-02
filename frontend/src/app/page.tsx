@@ -24,7 +24,6 @@ export default async function HomePage() {
   // A member without a ZIP (or one we couldn't find) is asked for it.
   const askForZip = Boolean(profile) && area?.source !== "profile";
   const areaLabel = area && area.source !== "missing" && area.label ? area.label : null;
-  const mapHref = hasArea ? `/map?lat=${near.lat}&lng=${near.lng}&z=11` : "/map";
 
   const marketplace = cats.data.filter((c) => c.kind === "marketplace");
   const general = marketplace.filter((c) => !c.is_community_specific);
@@ -128,9 +127,6 @@ export default async function HomePage() {
                 📍 {areaLabel ? `${t.home.nearArea} ${areaLabel}` : t.home.nearYou}
               </h2>
               <span className="flex gap-4 text-sm font-semibold">
-                <Link href={mapHref} className="text-brand-600 hover:underline">
-                  🗺️ {t.home.seeMap}
-                </Link>
                 {area?.source === "profile" && (
                   <Link href="/account#area" className="text-brand-600 hover:underline">
                     {t.home.changeArea}
@@ -170,7 +166,7 @@ export default async function HomePage() {
             ) : null}
 
             {nearShops?.data.items.length ? (
-              <Section title={t.home.shopsNear} action={{ href: `/map?lat=${near.lat}&lng=${near.lng}&z=10&show=vendors`, label: t.home.seeAll }}>
+              <Section title={t.home.shopsNear} action={{ href: "/marketplace", label: t.home.seeAll }}>
                 <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                   {nearShops.data.items.map((v) => (
                     <li key={v.id}>

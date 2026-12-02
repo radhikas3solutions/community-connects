@@ -126,10 +126,4 @@ test.describe("Vendor marketplace", () => {
     await expect(page.getByRole("combobox", { name: "Go to a town or area" })).toBeVisible();
     await expect(page.getByRole("heading", { level: 2, name: /In this area/ })).toBeVisible();
   });
-
-  test("header links to the map", async ({ page }) => {
-    await page.goto("/");
-    await page.locator('header a[href="/map"]:visible').first().click();
-    await expect(page).toHaveURL(/\/map$/);
-  });
 });
