@@ -1,19 +1,19 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { Dictionary } from "@/i18n/dictionaries";
-import { formatPrice, localized } from "@/lib/format";
+import { formatPrice, listingTypeLabel, localized } from "@/lib/format";
 import type { Language, Listing } from "@/lib/types";
 
 const badge: Record<Listing["listing_type"], string> = {
   free: "bg-brand-100 text-ink",
   buy: "bg-accent-100 text-accent-600",
   sell: "bg-brand-50 text-muted",
+  rent: "bg-brand-100 text-ink",
 };
 
 export function ListingCard({ listing, lang, t }: { listing: Listing; lang: Language; t: Dictionary }) {
   const title = localized(listing.title_en, listing.title_te, lang);
-  const label =
-    listing.listing_type === "free" ? t.listing.free : listing.listing_type === "buy" ? t.listing.wanted : t.listing.sell;
+  const label = listingTypeLabel(listing.listing_type, t);
 
   const cover = listing.images?.[0];
 

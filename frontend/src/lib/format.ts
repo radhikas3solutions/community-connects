@@ -1,4 +1,10 @@
-import type { Language, Listing } from "@/lib/types";
+import type { Dictionary } from "@/i18n/dictionaries";
+import type { Language, Listing, ListingType } from "@/lib/types";
+
+/** "For sale", "For rent", "Free" or "Wanted", in the viewer's language. */
+export function listingTypeLabel(type: ListingType, t: Pick<Dictionary, "listing">) {
+  return { sell: t.listing.sell, rent: t.listing.rent, free: t.listing.free, buy: t.listing.wanted }[type];
+}
 
 export function formatPrice(listing: Pick<Listing, "listing_type" | "price_cents" | "currency">, lang: Language) {
   if (listing.listing_type === "free") return lang === "te" ? "ఉచితం" : "Free";

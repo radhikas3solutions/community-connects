@@ -1,11 +1,27 @@
 import { expect, test } from "@playwright/test";
 
 test.describe("UI foundation", () => {
-  test("home page renders hero and primary actions", async ({ page }) => {
+  test("home page leads with search and donate, rent, sell, buy", async ({ page }) => {
     await page.goto("/");
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Buy, sell & share with neighbors");
-    await expect(page.getByRole("link", { name: /Snap & sell/ })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Browse classifieds" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Donate, rent, sell & buy with neighbors");
+    for (const name of ["Donate", "Rent", "Sell", "Buy"]) {
+      await expect(page.getByRole("link", { name, exact: true })).toBeVisible();
+    }
+    await expect(page.getByRole("link", { name: "Donate", exact: true })).toHaveAttribute("href", "/sell?type=free");
+    await expect(page.getByRole("link", { name: "Rent", exact: true })).toHaveAttribute(
+      "href",
+      "/listings?listing_type=rent",
+    );
+    const search = page.locator("header").getByRole("searchbox", { name: "Search AskMitra" }).locator("visible=true");
+    await search.fill("crib");
+    await search.press("Enter");
+    await expect(page).toHaveURL(/\/listings\?q=crib$/);
+  });
+
+  test("main menu has no Ask or Events", async ({ page }) => {
+    await page.goto("/");
+    const menu = page.getByRole("navigation", { name: "Main" });
+    await expect(menu.getByRole("link")).toHaveText(["Classifieds", "Marketplace", "Directory"]);
   });
 
   test("header links to the marketplace on every screen size", async ({ page }) => {
@@ -30,7 +46,7 @@ test.describe("UI foundation", () => {
   test("language toggle switches UI to Telugu and persists", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("button", { name: "తెలుగు" }).click();
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("పొరుగువారితో కొనండి, అమ్మండి, పంచుకోండి");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("పొరుగువారితో విరాళం, అద్దె, అమ్మకం & కొనుగోలు");
     await expect(page.locator("html")).toHaveAttribute("lang", "te");
 
     await page.reload();

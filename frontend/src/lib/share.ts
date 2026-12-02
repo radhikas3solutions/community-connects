@@ -6,7 +6,7 @@ import type { Dictionary } from "@/i18n/dictionaries";
 import type { ShareLabels } from "@/components/ShareListing";
 import type { Business, Language, Listing, Product } from "@/lib/types";
 
-const typeEmoji: Record<Listing["listing_type"], string> = { free: "🆓", sell: "🏷️", buy: "🔎" };
+const typeEmoji: Record<Listing["listing_type"], string> = { free: "🆓", sell: "🏷️", buy: "🔎", rent: "🔑" };
 
 /**
  * Public link to a listing. It carries the language so the person (and WhatsApp's preview

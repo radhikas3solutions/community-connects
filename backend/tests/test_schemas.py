@@ -21,6 +21,12 @@ def test_sell_listing_needs_price() -> None:
         ListingCreate(listing_type=ListingType.SELL, title_en="Bike")
 
 
+def test_rent_listing_needs_price() -> None:
+    with pytest.raises(ValidationError, match="need a price"):
+        ListingCreate(listing_type=ListingType.RENT, title_en="Wedding mandap")
+    assert ListingCreate(listing_type=ListingType.RENT, title_en="Mandap", price_cents=30000)
+
+
 def test_buy_listing_without_price_ok() -> None:
     assert ListingCreate(listing_type=ListingType.BUY, title_en="Looking for a crib")
 

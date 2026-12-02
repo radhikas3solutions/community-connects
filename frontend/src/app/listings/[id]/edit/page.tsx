@@ -33,7 +33,7 @@ export default async function EditListingPage({ params }: { params: Promise<{ id
         lang={lang}
         t={t.edit}
         conditions={t.conditions}
-        typeLabels={{ sell: t.listing.sell, free: t.listing.free, buy: t.listing.wanted }}
+        typeLabels={{ sell: t.listing.sell, free: t.listing.free, buy: t.listing.wanted, rent: t.listing.rent }}
       />
     </Container>
   );

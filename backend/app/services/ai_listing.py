@@ -148,7 +148,9 @@ the Telugu fields: "Natural wood baby crib, mattress తో" is wrong; \
 - condition: your best judgement from the photos, or null if you can't tell.
 - Prices (whole US dollars): for a "sell" listing, a realistic range for a local pickup \
 sale of this used item in Northern Virginia (comparable to Facebook Marketplace or \
-Craigslist, not the retail price), plus a suggested asking price inside it. For a "free" \
+Craigslist, not the retail price), plus a suggested asking price inside it. For a "rent" \
+listing, a realistic local rental price for one rental (a day, an event or a month, \
+whichever is usual for this item), and say the period in the description. For a "free" \
 listing, set all three to null.
 - confidence: 0 to 1, how sure you are about what the item is and its price.
 - problem: "none" normally. Use "no_item" if the photos don't show something a person \

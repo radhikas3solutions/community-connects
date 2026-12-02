@@ -7,9 +7,16 @@ import { SellFlow } from "./SellFlow";
 
 export const metadata: Metadata = { title: "Sell or give" };
 
-export default async function SellPage() {
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
+const TYPES = ["sell", "rent", "free"] as const;
+
+/** `?type=free` (Donate) or `?type=rent` (Rent it out) opens the form with that choice picked. */
+export default async function SellPage({ searchParams }: { searchParams: SearchParams }) {
+  const { type } = await searchParams;
+  const initialType = TYPES.find((x) => x === type);
   const session = await getSession();
-  if (!session) redirect("/login?next=/sell");
+  const here = initialType ? `/sell?type=${initialType}` : "/sell";
+  if (!session) redirect(`/login?next=${encodeURIComponent(here)}`);
   const { lang, t } = await getDictionary();
 
   return (
@@ -20,7 +27,7 @@ export default async function SellPage() {
       <p className="mt-2 mb-8 text-muted" lang={lang}>
         {t.sell.intro}
       </p>
-      <SellFlow t={t.sell} />
+      <SellFlow t={t.sell} initialType={initialType} />
     </Container>
   );
 }

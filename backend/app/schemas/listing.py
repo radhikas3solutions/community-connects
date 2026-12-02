@@ -46,6 +46,10 @@ class ListingBase(BaseModel):
         return currency_code(v)
 
 
+# Listing types that must show a price before they go live.
+PRICED = (ListingType.SELL, ListingType.RENT)
+
+
 class ListingCreate(ListingBase):
     listing_type: ListingType
     currency: str = Field(default="USD", pattern=CURRENCY_PATTERN)
@@ -59,8 +63,8 @@ class ListingCreate(ListingBase):
             if self.price_cents not in (None, 0):
                 raise ValueError("Free listings cannot have a price")
             self.price_cents = 0
-        elif self.listing_type == ListingType.SELL and self.price_cents is None:
-            raise ValueError("Items for sale need a price")
+        elif self.listing_type in PRICED and self.price_cents is None:
+            raise ValueError("Items for sale or rent need a price")
         return self
 
 

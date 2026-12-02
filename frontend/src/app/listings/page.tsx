@@ -50,6 +50,7 @@ export default async function ListingsPage({ searchParams }: { searchParams: Sea
   const typeTabs = [
     { value: undefined, label: t.browse.all },
     { value: "sell", label: t.listing.sell },
+    { value: "rent", label: t.listing.rent },
     { value: "free", label: t.listing.free },
     { value: "buy", label: t.listing.wanted },
   ];

@@ -50,7 +50,7 @@ export default async function MapPage({ searchParams }: { searchParams: SearchPa
         initialKind={kind}
         lang={lang}
         t={t.map}
-        typeLabels={{ sell: t.listing.sell, free: t.listing.free, buy: t.listing.wanted }}
+        typeLabels={{ sell: t.listing.sell, free: t.listing.free, buy: t.listing.wanted, rent: t.listing.rent }}
       />
     </Container>
   );

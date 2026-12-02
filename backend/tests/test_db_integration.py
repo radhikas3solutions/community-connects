@@ -96,8 +96,11 @@ def test_search_filters(db_client: TestClient) -> None:
     _create(db_client, h, title_en="Silk saree", category_id=cats["ethnic-wear"])
     _create(db_client, h, listing_type="free", title_en="Moving boxes", price_cents=None)
     _create(db_client, h, title_en="100% cotton kurta", category_id=cats["ethnic-wear"])
+    _create(db_client, h, listing_type="rent", title_en="Party chairs, per day", price_cents=200)
 
     assert db_client.get("/api/v1/listings", params={"listing_type": "free"}).json()["total"] == 1
+    rentals = db_client.get("/api/v1/listings", params={"listing_type": "rent"}).json()
+    assert [i["title_en"] for i in rentals["items"]] == ["Party chairs, per day"]
     assert (
         db_client.get("/api/v1/listings", params={"category": "ethnic-wear"}).json()["total"] == 2
     )

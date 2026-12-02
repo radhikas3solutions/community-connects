@@ -57,8 +57,12 @@ class SearchDirectoryArgs(BaseModel):
 class SearchMarketplaceArgs(BaseModel):
     query: str | None = Field(description="Keywords, e.g. 'crib', 'study table', or null.")
     category_slug: str | None = Field(description="A marketplace category slug, or null.")
-    listing_type: Literal["sell", "buy", "free"] | None = Field(
-        description="sell = for sale, buy = someone wants to buy, free = given away; or null."
+    listing_type: Literal["sell", "buy", "free", "rent"] | None = Field(
+        description=(
+            "sell = for sale, rent = for rent, free = given away (donated), buy = a 'wanted' "
+            "post by someone looking for the item; or null. Someone who wants to buy or get "
+            "an item needs sell/free/rent listings (or null), never buy."
+        )
     )
 
 
@@ -89,8 +93,8 @@ TOOLS = [
     ),
     _strict_tool(
         "search_marketplace",
-        "Search the marketplace of used items people are selling, giving away or looking "
-        "for. Returns up to 10 active listings and the total number of matches.",
+        "Search the marketplace of used items people are selling, renting out, giving away "
+        "or looking for. Returns up to 10 active listings and the total number of matches.",
         SearchMarketplaceArgs,
     ),
 ]

@@ -26,6 +26,7 @@ class ListingType(StrEnum):
     SELL = "sell"
     BUY = "buy"  # "wanted" posts
     FREE = "free"
+    RENT = "rent"  # an item or a place for rent; priced like a sale
 
 
 class ListingStatus(StrEnum):

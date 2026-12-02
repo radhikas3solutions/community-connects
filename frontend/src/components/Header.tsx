@@ -6,35 +6,50 @@ import { Container } from "@/components/ui/Container";
 import type { Dictionary } from "@/i18n/dictionaries";
 import type { Language } from "@/lib/types";
 
+/** Search everything (classifieds, with matching shop items) from the top of every page. */
+function SearchBar({ t, id, className = "" }: { t: Dictionary["search"]; id: string; className?: string }) {
+  return (
+    <form action="/listings" role="search" className={`relative ${className}`}>
+      <label htmlFor={id} className="sr-only">
+        {t.label}
+      </label>
+      <input
+        id={id}
+        name="q"
+        type="search"
+        required
+        maxLength={200}
+        placeholder={t.placeholder}
+        className="h-11 w-full min-w-0 rounded-full border-2 border-ink/80 bg-surface pr-14 pl-5 text-[0.95rem] placeholder:text-muted focus:border-ink focus:outline-none"
+      />
+      <button
+        type="submit"
+        aria-label={t.button}
+        className="absolute top-1 right-1 grid size-9 place-items-center rounded-full bg-accent-500 text-white hover:bg-accent-600"
+      >
+        <svg aria-hidden viewBox="0 0 24 24" className="size-[1.1rem]" fill="none" stroke="currentColor" strokeWidth="2.5">
+          <circle cx="11" cy="11" r="7" />
+          <path d="m20 20-3.5-3.5" strokeLinecap="round" />
+        </svg>
+      </button>
+    </form>
+  );
+}
+
 export function Header({ t, lang, signedIn }: { t: Dictionary; lang: Language; signedIn: boolean }) {
+  const link = "shrink-0 rounded-full px-3 py-1.5 text-ink/80 hover:bg-brand-50 hover:text-ink";
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-surface/95 backdrop-blur">
-      <Container className="flex h-16 items-center gap-4">
-        <Link href="/" className="flex items-center gap-2 font-serif text-xl font-semibold text-ink">
+      <Container className="flex h-16 items-center gap-4 md:h-[4.5rem] md:gap-6">
+        <Link href="/" className="flex shrink-0 items-center gap-2 font-serif text-xl font-semibold text-ink">
           {/* eslint-disable-next-line @next/next/no-img-element -- tiny static logo */}
           <img src="/icons/logo-64.png" alt="" width={32} height={32} className="size-8 rounded-xl" />
           <span className="hidden sm:inline">{t.brand}</span>
         </Link>
 
-        <nav aria-label="Main" className="ml-4 hidden items-center gap-1 text-sm font-medium whitespace-nowrap lg:flex">
-          <Link href="/listings" className="rounded-full px-3 py-2 text-ink/80 hover:bg-brand-50 hover:text-ink">
-            {t.nav.browse}
-          </Link>
-          <Link href="/marketplace" className="rounded-full px-3 py-2 text-ink/80 hover:bg-brand-50 hover:text-ink">
-            {t.nav.shop}
-          </Link>
-          <Link href="/directory" className="rounded-full px-3 py-2 text-ink/80 hover:bg-brand-50 hover:text-ink">
-            {t.nav.directory}
-          </Link>
-          <Link href="/ask" className="rounded-full px-3 py-2 text-ink/80 hover:bg-brand-50 hover:text-ink">
-            ✨ {t.nav.ask}
-          </Link>
-          <span className="cursor-default rounded-full px-3 py-2 text-muted" title={t.home.comingSoon}>
-            {t.nav.events}
-          </span>
-        </nav>
+        <SearchBar t={t.search} id="site-search" className="hidden flex-1 md:block" />
 
-        <div className="ml-auto flex items-center gap-2 whitespace-nowrap">
+        <div className="ml-auto flex shrink-0 items-center gap-2 whitespace-nowrap md:ml-0">
           <LanguageToggle lang={lang} />
           {signedIn ? (
             <ButtonLink href="/account" variant="secondary" size="sm">
@@ -48,23 +63,21 @@ export function Header({ t, lang, signedIn }: { t: Dictionary; lang: Language; s
         </div>
       </Container>
 
-      <nav
-        aria-label="Main (mobile)"
-        className="border-t border-line lg:hidden"
-      >
+      <Container className="pb-3 md:hidden">
+        <SearchBar t={t.search} id="site-search-mobile" />
+      </Container>
+
+      <nav aria-label="Main" className="border-t border-line">
         <Container>
-          <ScrollRow className="flex justify-between gap-1 py-1.5 text-sm font-medium whitespace-nowrap">
-            <Link href="/listings" className="shrink-0 rounded-full px-2.5 py-1.5 hover:bg-brand-50">
+          <ScrollRow className="flex gap-1 py-1.5 text-sm font-medium whitespace-nowrap md:justify-center md:gap-4">
+            <Link href="/listings" className={link}>
               {t.nav.browse}
             </Link>
-            <Link href="/marketplace" className="shrink-0 rounded-full px-2.5 py-1.5 hover:bg-brand-50">
+            <Link href="/marketplace" className={link}>
               {t.nav.shop}
             </Link>
-            <Link href="/directory" className="shrink-0 rounded-full px-2.5 py-1.5 hover:bg-brand-50">
+            <Link href="/directory" className={link}>
               {t.nav.directory}
-            </Link>
-            <Link href="/ask" className="shrink-0 rounded-full px-2.5 py-1.5 hover:bg-brand-50">
-              ✨ {t.nav.ask}
             </Link>
           </ScrollRow>
         </Container>

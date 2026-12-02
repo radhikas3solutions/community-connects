@@ -13,10 +13,17 @@ const MAX_PHOTOS = 5;
 type Photo = { id: string; file: File; preview: string };
 type ErrorKey = keyof Dictionary["sell"]["errors"];
 
-export function SellFlow({ t }: { t: Dictionary["sell"] }) {
+type PostType = "sell" | "rent" | "free";
+const POST_TYPES: { type: PostType; icon: string; label: (t: Dictionary["sell"]) => string }[] = [
+  { type: "sell", icon: "🏷️", label: (t) => t.typeSell },
+  { type: "rent", icon: "🔑", label: (t) => t.typeRent },
+  { type: "free", icon: "🎁", label: (t) => t.typeFree },
+];
+
+export function SellFlow({ t, initialType = "sell" }: { t: Dictionary["sell"]; initialType?: PostType }) {
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
-  const [listingType, setListingType] = useState<"sell" | "free">("sell");
+  const [listingType, setListingType] = useState<PostType>(initialType);
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -82,8 +89,8 @@ export function SellFlow({ t }: { t: Dictionary["sell"] }) {
     <form onSubmit={submit} className="space-y-6">
       <fieldset>
         <legend className="mb-2 font-semibold">{t.typeLabel}</legend>
-        <div className="grid grid-cols-2 gap-3">
-          {(["sell", "free"] as const).map((type) => (
+        <div className="grid grid-cols-3 gap-3">
+          {POST_TYPES.map(({ type, icon, label }) => (
             <label
               key={type}
               className={`flex cursor-pointer items-center justify-center rounded-xl border p-3 text-center font-medium ${
@@ -98,7 +105,7 @@ export function SellFlow({ t }: { t: Dictionary["sell"] }) {
                 onChange={() => setListingType(type)}
                 className="sr-only"
               />
-              {type === "sell" ? `🏷️ ${t.typeSell}` : `🎁 ${t.typeFree}`}
+              {icon} {label(t)}
             </label>
           ))}
         </div>

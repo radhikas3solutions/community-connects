@@ -16,7 +16,7 @@ from app.db.session import get_db
 from app.models import Category, Listing, ListingImage, Profile
 from app.models.enums import ListingStatus, ListingType, UserRole
 from app.schemas.common import GeoPoint, Page
-from app.schemas.listing import ListingCreate, ListingImageOut, ListingOut, ListingUpdate
+from app.schemas.listing import PRICED, ListingCreate, ListingImageOut, ListingOut, ListingUpdate
 from app.services.storage import PhotoStorage
 
 router = APIRouter(prefix="/listings", tags=["listings"])
@@ -276,10 +276,12 @@ def update_listing(
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "A title is required")
     if (
         listing.status == ListingStatus.ACTIVE
-        and listing.listing_type == ListingType.SELL
+        and listing.listing_type in PRICED
         and listing.price_cents is None
     ):
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Items for sale need a price")
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "Items for sale or rent need a price"
+        )
     db.commit()
     return fetch_listing_out(db, listing.id, storage)
 

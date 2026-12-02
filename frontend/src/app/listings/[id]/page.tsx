@@ -7,7 +7,7 @@ import { Container } from "@/components/ui/Container";
 import { ShareListing } from "@/components/ShareListing";
 import { getDictionary, getLang } from "@/i18n/server";
 import { getListing } from "@/lib/api";
-import { formatPrice, localized } from "@/lib/format";
+import { formatPrice, listingTypeLabel, localized } from "@/lib/format";
 import { listingCoverUrl, listingShareText, listingShareUrl, shareLabels } from "@/lib/share";
 import { getSession } from "@/lib/supabase/server";
 import type { Listing } from "@/lib/types";
@@ -66,7 +66,7 @@ export default async function ListingPage({ params }: { params: Params }) {
   const description = localized(listing.description_en, listing.description_te, lang);
   const [cover, ...rest] = listing.images;
   const typeLabel =
-    listing.listing_type === "free" ? t.listing.free : listing.listing_type === "buy" ? t.listing.wanted : t.listing.sell;
+    listingTypeLabel(listing.listing_type, t);
 
   return (
     <Container className="py-8">
@@ -133,7 +133,7 @@ export default async function ListingPage({ params }: { params: Params }) {
           </h1>
           <p className="text-3xl font-extrabold text-brand-700">
             {formatPrice(listing, lang)}
-            {listing.is_negotiable && listing.listing_type === "sell" && (
+            {listing.is_negotiable && (listing.listing_type === "sell" || listing.listing_type === "rent") && (
               <span className="ml-2 align-middle text-sm font-medium text-muted">{t.detail.negotiable}</span>
             )}
           </p>

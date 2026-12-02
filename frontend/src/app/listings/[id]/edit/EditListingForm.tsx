@@ -79,7 +79,8 @@ export function EditListingForm({ listing, categories, lang, t, conditions, type
   const [message, setMessage] = useState<{ kind: "error" | "ok"; text: string } | null>(null);
 
   const isDraft = listing.status === "draft";
-  const isSell = listing.listing_type === "sell";
+  // Items for sale or rent carry a price; free and wanted posts don't.
+  const isPriced = listing.listing_type === "sell" || listing.listing_type === "rent";
   const set = (key: TextField) => (e: { target: { value: string } }) =>
     setF((prev) => ({ ...prev, [key]: e.target.value }));
 
@@ -92,13 +93,13 @@ export function EditListingForm({ listing, categories, lang, t, conditions, type
       description_te: orNull(f.description_te),
       category_id: f.category_id ? Number(f.category_id) : null,
       condition: f.condition || null,
-      ...(isSell ? { price_cents: price } : {}),
+      ...(isPriced ? { price_cents: price } : {}),
       is_negotiable: negotiable,
       city: orNull(f.city),
       zip_code: orNull(f.zip_code),
       country: country || null,
       location,
-      ...(isSell ? { currency } : {}),
+      ...(isPriced ? { currency } : {}),
     };
   }
 
@@ -107,7 +108,7 @@ export function EditListingForm({ listing, categories, lang, t, conditions, type
     setMessage(null);
     const body = payload();
     if (!body.title_en && !body.title_te) return setMessage({ kind: "error", text: t.needTitle });
-    if (action === "publish" && isSell && (body.price_cents == null || Number.isNaN(body.price_cents))) {
+    if (action === "publish" && isPriced && (body.price_cents == null || Number.isNaN(body.price_cents))) {
       return setMessage({ kind: "error", text: t.needPrice });
     }
     setBusy(action);
@@ -273,7 +274,7 @@ export function EditListingForm({ listing, categories, lang, t, conditions, type
           </select>
         </Field>
 
-        {isSell ? (
+        {isPriced ? (
           <div>
             <div className="grid grid-cols-[1fr_9rem] gap-3">
             <Field label={t.price} htmlFor="price">

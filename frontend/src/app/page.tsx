@@ -2,7 +2,7 @@ import Link from "next/link";
 import { CategoryGrid } from "@/components/CategoryGrid";
 import { BusinessCard } from "@/components/BusinessCard";
 import { ListingCard } from "@/components/ListingCard";
-import { Button, ButtonLink } from "@/components/ui/Button";
+import { ButtonLink } from "@/components/ui/Button";
 import { Container } from "@/components/ui/Container";
 import { getDictionary } from "@/i18n/server";
 import { getCategories, searchDirectory, searchListings, searchVendors } from "@/lib/api";
@@ -30,76 +30,56 @@ export default async function HomePage() {
   const community = marketplace.filter((c) => c.is_community_specific);
   const business = cats.data.filter((c) => c.kind === "business");
 
-  const quick = [
-    { href: "/listings?listing_type=free", label: t.home.quick.free, icon: "🎁", live: true },
-    { href: "/listings?listing_type=buy", label: t.home.quick.wanted, icon: "🔎", live: true },
-    { href: "/directory", label: t.home.quick.directory, icon: "🏪", live: true },
-    { href: null, label: t.home.quick.events, icon: "🎬", live: false },
+  const a = t.home.actions;
+  // The four things people come here to do. Donate and Sell open the posting form;
+  // Rent and Buy browse what neighbours have listed.
+  type Action = { href: string; icon: string; title: string; body: string; extra?: { href: string; label: string } };
+  const actions: Action[] = [
+    { href: "/sell?type=free", icon: "🎁", ...a.donate },
+    { href: "/listings?listing_type=rent", icon: "🔑", ...a.rent, extra: { href: "/sell?type=rent", label: a.rentOut } },
+    { href: "/sell", icon: "🏷️", ...a.sell },
+    { href: "/listings?listing_type=sell", icon: "🛍️", ...a.buy },
   ];
 
   return (
     <>
-      <section className="border-b border-line bg-gradient-to-b from-brand-50 to-canvas">
-        <Container className="grid gap-8 py-12 md:grid-cols-[1.3fr_1fr] md:items-center md:py-16">
-          <div>
-            <p className="mb-3 text-sm font-semibold tracking-wide text-accent-600 uppercase">{t.tagline}</p>
-            <h1 className="text-4xl font-extrabold tracking-tight text-brand-900 md:text-5xl" lang={lang}>
-              {t.home.heroTitle}
-            </h1>
-            <p className="mt-4 max-w-xl text-lg text-muted" lang={lang}>
-              {t.home.heroBody}
-            </p>
-            <form action="/ask" role="search" className="mt-6 flex max-w-xl gap-2">
-              <label htmlFor="home-ask" className="sr-only">
-                {t.home.askPlaceholder}
-              </label>
-              <input
-                id="home-ask"
-                name="q"
-                required
-                maxLength={1000}
-                placeholder={t.home.askPlaceholder}
-                className="h-12 min-w-0 flex-1 rounded-full border border-line bg-surface px-5 shadow-sm"
-                lang={lang}
-              />
-              <Button type="submit" size="lg">
-                ✨ {t.nav.ask}
-              </Button>
-            </form>
-            <div className="mt-6 flex flex-wrap gap-3">
-              <ButtonLink href="/sell" variant="accent" size="lg">
-                📸 {t.home.ctaSell}
-              </ButtonLink>
-              <ButtonLink href="/listings" variant="secondary" size="lg">
-                {t.home.ctaBrowse}
-              </ButtonLink>
-            </div>
-          </div>
-          <ul className="grid grid-cols-2 gap-3">
-            {quick.map((q) => {
-              const body = (
-                <>
-                  <span aria-hidden className="text-3xl">
-                    {q.icon}
-                  </span>
-                  <span className="font-semibold">{q.label}</span>
-                  {!q.live && <span className="text-xs text-muted">{t.home.comingSoon}</span>}
-                </>
-              );
-              const cls =
-                "flex h-full flex-col gap-1 rounded-[var(--radius-card)] border border-line bg-surface p-4 shadow-sm";
-              return (
-                <li key={q.label}>
-                  {q.href ? (
-                    <Link href={q.href} className={`${cls} hover:border-brand-200`}>
-                      {body}
-                    </Link>
-                  ) : (
-                    <div className={cls}>{body}</div>
-                  )}
-                </li>
-              );
-            })}
+      <section className="border-b border-line bg-brand-50">
+        <Container className="py-10 md:py-14">
+          <h1 className="mx-auto max-w-3xl text-center text-3xl text-ink md:text-5xl" lang={lang}>
+            {t.home.heroTitle}
+          </h1>
+          <p className="mx-auto mt-3 max-w-xl text-center text-muted md:text-lg" lang={lang}>
+            {t.home.heroBody}
+          </p>
+          <ul className="mt-8 grid grid-cols-2 gap-3 md:mt-10 md:grid-cols-4 md:gap-5">
+            {actions.map((x) => (
+              <li
+                key={x.href}
+                className="group relative flex flex-col items-center rounded-[var(--radius-card)] bg-surface px-4 py-6 text-center shadow-[0_1px_2px_rgb(0_0_0/0.04)] transition hover:shadow-[0_10px_30px_-12px_rgb(0_0_0/0.25)] md:py-8"
+              >
+                <span aria-hidden className="grid size-16 place-items-center rounded-full bg-brand-50 text-3xl transition group-hover:scale-105 md:size-20 md:text-4xl">
+                  {x.icon}
+                </span>
+                <h2 className="mt-3 text-xl md:text-2xl" lang={lang}>
+                  {/* Stretched link: the whole tile is clickable. */}
+                  <Link href={x.href} className="after:absolute after:inset-0 group-hover:underline">
+                    {x.title}
+                  </Link>
+                </h2>
+                <p className="mt-1 text-sm text-muted" lang={lang}>
+                  {x.body}
+                </p>
+                {x.extra && (
+                  <Link
+                    href={x.extra.href}
+                    className="relative z-10 mt-2 text-sm font-semibold text-accent-600 hover:underline"
+                    lang={lang}
+                  >
+                    {x.extra.label} →
+                  </Link>
+                )}
+              </li>
+            ))}
           </ul>
         </Container>
       </section>

@@ -3,7 +3,7 @@
 export type Language = "en" | "te";
 export type UserRole = "user" | "business" | "moderator" | "admin";
 export type CategoryKind = "marketplace" | "business" | "community" | "shop";
-export type ListingType = "sell" | "buy" | "free";
+export type ListingType = "sell" | "buy" | "free" | "rent";
 export type ListingStatus = "draft" | "pending_review" | "active" | "sold" | "removed";
 export type ItemCondition = "new" | "like_new" | "good" | "fair" | "for_parts";
 

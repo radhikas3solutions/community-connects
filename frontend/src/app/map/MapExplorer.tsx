@@ -64,7 +64,7 @@ export function MapExplorer({
   initialKind: Kind;
   lang: Language;
   t: Dictionary["map"];
-  typeLabels: { sell: string; free: string; buy: string };
+  typeLabels: Record<ListingPin["listing_type"], string>;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<MapInstance | null>(null);
