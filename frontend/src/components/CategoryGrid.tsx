@@ -26,11 +26,11 @@ export function CategoryGrid({
           </>
         );
         const cls =
-          "flex items-center gap-3 rounded-[var(--radius-card)] border border-line bg-surface p-3 transition";
+          "flex items-center gap-3 rounded-[var(--radius-card)] bg-brand-50 p-3 transition";
         return (
           <li key={c.id}>
             {href ? (
-              <Link href={href} className={`${cls} hover:border-brand-200 hover:bg-brand-50`}>
+              <Link href={href} className={`${cls} hover:bg-brand-100`}>
                 {inner}
               </Link>
             ) : (

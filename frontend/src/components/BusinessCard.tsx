@@ -13,7 +13,7 @@ export function BusinessCard({ business: b, lang, t }: { business: Business; lan
     .join(", ");
 
   return (
-    <article className="relative flex h-full gap-3 rounded-[var(--radius-card)] border border-line bg-surface p-4 transition-shadow focus-within:shadow-md hover:shadow-md">
+    <article className="group relative flex h-full gap-3 rounded-[var(--radius-card)] border border-line bg-surface p-4 transition hover:border-brand-200 hover:shadow-[0_6px_24px_-12px_rgb(0_0_0/0.18)]">
       <span aria-hidden className="grid size-12 shrink-0 place-items-center rounded-xl bg-brand-50 text-2xl">
         {b.category?.icon ?? "📍"}
       </span>
@@ -64,7 +64,7 @@ export function BusinessCard({ business: b, lang, t }: { business: Business; lan
             {b.phone && (
               <a
                 href={telHref(b.phone)}
-                className="rounded-full bg-accent-500 px-3 py-1 font-semibold text-white hover:bg-accent-600"
+                className="rounded-full bg-ink px-3 py-1 font-semibold text-white hover:bg-black"
               >
                 📞 {t.directory.call}
               </a>
@@ -74,7 +74,7 @@ export function BusinessCard({ business: b, lang, t }: { business: Business; lan
                 href={map}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="rounded-full border border-line px-3 py-1 font-semibold hover:bg-brand-50"
+                className="rounded-full border border-ink/25 px-3 py-1 font-semibold hover:border-ink"
               >
                 🗺️ {t.directory.map}
               </a>

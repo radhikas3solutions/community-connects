@@ -1,31 +1,34 @@
 @import "tailwindcss";
 
-/* Brand tokens: blue (trust) + orange (warmth, festival).
-   brand-600/700 and accent-500/600 keep white text at 4.5:1 or better. */
+/* Clean, warm and quiet: white pages, warm cream fills, near-black text and buttons,
+   with orange kept for the main call to action. A serif sets the headings.
+   brand-600/700, ink and accent-500/600 keep white text (or sit on white) at 4.5:1 or better. */
 @theme {
   --font-sans: var(--font-inter), var(--font-telugu), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-serif-display), var(--font-telugu), Georgia, ui-serif, serif;
   --font-telugu-stack: var(--font-telugu), var(--font-inter), sans-serif;
 
-  --color-brand-50: #eff5ff;
-  --color-brand-100: #dbe8fe;
-  --color-brand-200: #bfd6fd;
-  --color-brand-500: #2f6fe4;
-  --color-brand-600: #1d5bd0;
-  --color-brand-700: #1747a6;
-  --color-brand-900: #0f2a5e;
+  /* "brand" is now a warm neutral: soft cream fills, and near-black for links and prices. */
+  --color-brand-50: #f8f5f0;
+  --color-brand-100: #f1ebe2;
+  --color-brand-200: #e3d9ca;
+  --color-brand-500: #7a6a58;
+  --color-brand-600: #2e2924;
+  --color-brand-700: #222222;
+  --color-brand-900: #1b1917;
 
-  --color-accent-100: #ffeedd;
-  --color-accent-400: #fb9a4b;
-  --color-accent-500: #cc4f0b;
-  --color-accent-600: #a8400a;
+  --color-accent-100: #fbeee5;
+  --color-accent-400: #e9945f;
+  --color-accent-500: #c4511a;
+  --color-accent-600: #a34214;
 
-  --color-ink: #172033;
-  --color-muted: #586274;
-  --color-line: #e2e6ee;
+  --color-ink: #222222;
+  --color-muted: #6a635c;
+  --color-line: #ece7e0;
   --color-surface: #ffffff;
-  --color-canvas: #f6f8fb;
+  --color-canvas: #ffffff;
 
-  --radius-card: 1rem;
+  --radius-card: 0.75rem;
 }
 
 @layer base {
@@ -35,6 +38,12 @@
   body {
     @apply bg-canvas text-ink antialiased;
   }
+  h1,
+  h2 {
+    font-family: var(--font-serif);
+    font-weight: 500;
+    letter-spacing: -0.01em;
+  }
   /* Telugu script needs extra line height for vowel signs (matras). */
   :lang(te) {
     font-family: var(--font-telugu-stack);
@@ -43,4 +52,11 @@
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-brand-500;
   }
+}
+
+/* Outside any layer so it wins over font-bold / font-extrabold on headings: the serif
+   reads best at a medium weight. Telugu keeps its own weights. */
+h1:not(:lang(te)),
+h2:not(:lang(te)) {
+  font-weight: 600;
 }

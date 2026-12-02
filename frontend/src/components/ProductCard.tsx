@@ -22,7 +22,7 @@ export function ProductCard({
   const onSale = product.compare_at_cents != null && product.price_cents != null;
 
   return (
-    <article className="relative flex h-full flex-col overflow-hidden rounded-[var(--radius-card)] border border-line bg-surface transition-shadow focus-within:shadow-md hover:shadow-md">
+    <article className="group relative flex h-full flex-col">
       {cover ? (
         <Image
           src={cover.url}
@@ -30,14 +30,14 @@ export function ProductCard({
           width={cover.width}
           height={cover.height}
           unoptimized
-          className="aspect-square w-full object-cover"
+          className="aspect-square w-full rounded-[var(--radius-card)] object-cover transition duration-300 group-hover:shadow-lg group-hover:brightness-[1.03]"
         />
       ) : (
-        <div aria-hidden className="grid aspect-square place-items-center bg-brand-50 text-4xl">
+        <div aria-hidden className="grid aspect-square place-items-center rounded-[var(--radius-card)] bg-brand-50 text-4xl transition duration-300 group-hover:shadow-lg">
           {product.category?.icon ?? "🛍️"}
         </div>
       )}
-      <div className="flex flex-1 flex-col gap-1 p-3">
+      <div className="flex flex-1 flex-col gap-1 px-0.5 pt-2.5">
         <div className="flex flex-wrap gap-1">
           {product.is_featured && (
             <span className="w-fit rounded-full bg-accent-500 px-2 py-0.5 text-xs font-semibold text-white">
@@ -50,7 +50,7 @@ export function ProductCard({
             </span>
           )}
           {product.status === "sold_out" && (
-            <span className="w-fit rounded-full bg-canvas px-2 py-0.5 text-xs font-semibold text-muted">{s.soldOut}</span>
+            <span className="w-fit rounded-full bg-brand-50 px-2 py-0.5 text-xs font-semibold text-muted">{s.soldOut}</span>
           )}
           {product.is_vegetarian != null && (
             <span className="w-fit rounded-full bg-brand-100 px-2 py-0.5 text-xs font-semibold text-brand-700">
@@ -58,7 +58,7 @@ export function ProductCard({
             </span>
           )}
         </div>
-        <h3 className="line-clamp-2 font-semibold" lang={lang}>
+        <h3 className="line-clamp-2 text-[0.95rem] leading-snug group-hover:underline" lang={lang}>
           <Link
             href={`/marketplace/${product.vendor.slug}/${product.id}`}
             className="after:absolute after:inset-0"
@@ -66,7 +66,7 @@ export function ProductCard({
             {title}
           </Link>
         </h3>
-        <p className="mt-auto text-lg font-bold text-brand-700">
+        <p className="mt-auto text-lg font-semibold text-ink">
           {price ?? <span className="text-base text-muted">{s.askPrice}</span>}
           {onSale && (
             <s className="ml-2 text-sm font-normal text-muted">

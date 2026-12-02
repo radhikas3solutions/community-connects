@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, Noto_Sans_Telugu } from "next/font/google";
+import { Inter, Noto_Sans_Telugu, Playfair_Display } from "next/font/google";
 import type { ReactNode } from "react";
 import { AskWidget } from "@/components/AskWidget";
 import { Footer } from "@/components/Footer";
@@ -11,6 +11,7 @@ import { getSession } from "@/lib/supabase/server";
 import "./globals.css";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
+const serif = Playfair_Display({ subsets: ["latin"], variable: "--font-serif-display", display: "swap" });
 const telugu = Noto_Sans_Telugu({
   subsets: ["telugu"],
   weight: ["400", "600", "700"],
@@ -49,12 +50,12 @@ export const metadata: Metadata = {
   openGraph: { type: "website", siteName: "AskMitra", locale: "en_US", alternateLocale: ["te_IN"] },
 };
 
-export const viewport: Viewport = { themeColor: "#cc4f0b", width: "device-width", initialScale: 1 };
+export const viewport: Viewport = { themeColor: "#ffffff", width: "device-width", initialScale: 1 };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const [{ lang, t }, session] = await Promise.all([getDictionary(), getSession()]);
   return (
-    <html lang={lang} className={`${inter.variable} ${telugu.variable}`}>
+    <html lang={lang} className={`${inter.variable} ${serif.variable} ${telugu.variable}`}>
       <body className="flex min-h-dvh flex-col font-sans">
         <a
           href="#main"
