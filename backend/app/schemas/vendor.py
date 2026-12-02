@@ -52,6 +52,11 @@ def slugify(text: str) -> str:
     return slug[:60].strip("-")
 
 
+CONTACT_MISSING = (
+    "Add a phone, WhatsApp, Instagram, Facebook, email or website so buyers can reach you"
+)
+
+
 def _website(v: str | None) -> str | None:
     if v is None:
         return None
@@ -165,8 +170,10 @@ class VendorCreate(VendorBase):
 
     @model_validator(mode="after")
     def _check(self) -> "VendorCreate":
-        if not (self.phone or self.whatsapp or self.email):
-            raise ValueError("Add a phone, WhatsApp or email so buyers can reach you")
+        # Many small shops sell only on Instagram or WhatsApp: any one way to reach them is enough.
+        v = self
+        if not any((v.phone, v.whatsapp, v.email, v.instagram, v.facebook, v.website)):
+            raise ValueError(CONTACT_MISSING)
         if self.slug in RESERVED_SLUGS:
             raise ValueError("That shop address is reserved. Pick another one.")
         return self

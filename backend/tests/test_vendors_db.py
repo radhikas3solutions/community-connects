@@ -144,12 +144,15 @@ def test_slug_rules(client: TestClient) -> None:
 
 def test_needs_contact_and_shop_category(client: TestClient) -> None:
     owner = _user(client)
-    r = client.post(V, json=_shop(whatsapp=None), headers=owner)
+    r = client.post(V, json=_shop(whatsapp=None, instagram=None), headers=owner)
     assert r.status_code == 422
+    # No website, phone or email: Instagram alone is enough for a small shop.
+    r = client.post(V, json=_shop(name="Insta Only", whatsapp=None), headers=owner)
+    assert r.status_code == 201, r.text
     r = client.post(V, json=_shop(category_id=_category_id("restaurants")), headers=owner)
     assert r.status_code == 422  # a directory category, not a shop category
     shop = _create_shop(client, owner)
-    r = client.patch(f"{V}/{shop['id']}", json={"whatsapp": None}, headers=owner)
+    r = client.patch(f"{V}/{shop['id']}", json={"whatsapp": None, "instagram": None}, headers=owner)
     assert r.status_code == 422
 
 

@@ -77,6 +77,7 @@ from app.models.enums import (
 from app.models.vendor import VendorMember
 from app.schemas.common import GeoPoint, Page
 from app.schemas.vendor import (
+    CONTACT_MISSING,
     InquiryCreate,
     InquiryOut,
     InquiryUpdate,
@@ -480,11 +481,9 @@ def vendor_text_match(q: str) -> ColumnElement[bool]:
 
 
 def _check_contact(vendor: Vendor) -> None:
-    if not (vendor.phone or vendor.whatsapp or vendor.email):
-        raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_CONTENT,
-            "Add a phone, WhatsApp or email so buyers can reach you",
-        )
+    v = vendor
+    if not any((v.phone, v.whatsapp, v.email, v.instagram, v.facebook, v.website)):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, CONTACT_MISSING)
 
 
 # ---------------------------------------------------------------- storefronts
