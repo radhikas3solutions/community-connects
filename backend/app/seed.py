@@ -4,6 +4,7 @@ Telugu names are first-pass translations; have a native speaker review them
 before launch (tracked in docs/ROADMAP.md).
 """
 
+from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert
 
 from app.db.session import get_sessionmaker
@@ -42,9 +43,14 @@ CATEGORIES: list[tuple[str, CategoryKind, str, str, str, bool]] = [
     ("vehicles", M, "Vehicles", "వాహనాలు", "🚗", False),
     ("books-education", M, "Books & Education", "పుస్తకాలు & విద్య", "📚", False),
     ("sports-outdoors", M, "Sports & Outdoors", "క్రీడలు & అవుట్‌డోర్", "⚽", False),
-    ("clothing", M, "Clothing", "దుస్తులు", "👕", False),
+    ("clothing", M, "Clothing & Sarees", "దుస్తులు & చీరలు", "👕", False),
+    # Subcategories of clothing (see SUBCATEGORIES)
+    ("sarees", M, "Sarees", "చీరలు", "🥻", True),
+    ("ethnic-wear", M, "Ethnic Wear", "సంప్రదాయ దుస్తులు", "👘", True),
+    ("womens-clothing", M, "Women", "మహిళల దుస్తులు", "👚", False),
+    ("mens-clothing", M, "Men", "పురుషుల దుస్తులు", "👔", False),
+    ("kids-clothing", M, "Kids", "పిల్లల దుస్తులు", "🧒", False),
     # --- Marketplace: Indian / Telugu community ---
-    ("ethnic-wear", M, "Sarees & Ethnic Wear", "చీరలు & సంప్రదాయ దుస్తులు", "🥻", True),
     ("pooja-items", M, "Pooja & Religious Items", "పూజా సామగ్రి", "🪔", True),
     ("jewelry", M, "Jewelry & Accessories", "ఆభరణాలు", "💍", True),
     ("festival-decor", M, "Festival & Event Decor", "పండుగ & వేడుక అలంకరణ", "🎉", True),
@@ -78,6 +84,16 @@ CATEGORIES: list[tuple[str, CategoryKind, str, str, str, bool]] = [
 ]
 
 
+# child slug -> parent slug. Browsing a parent includes its subcategories.
+SUBCATEGORIES: dict[str, str] = {
+    "sarees": "clothing",
+    "ethnic-wear": "clothing",
+    "womens-clothing": "clothing",
+    "mens-clothing": "clothing",
+    "kids-clothing": "clothing",
+}
+
+
 def seed_categories() -> int:
     rows = [
         {
@@ -101,6 +117,9 @@ def seed_categories() -> int:
     )
     with get_sessionmaker()() as db:
         db.execute(stmt)
+        ids = {slug: id_ for slug, id_ in db.execute(select(Category.slug, Category.id))}
+        for child, parent in SUBCATEGORIES.items():
+            db.execute(update(Category).where(Category.slug == child).values(parent_id=ids[parent]))
         db.commit()
     return len(rows)
 

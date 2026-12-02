@@ -1,3 +1,5 @@
+from collections.abc import Sequence
+
 from fastapi import APIRouter, Depends, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -8,6 +10,15 @@ from app.models.enums import CategoryKind
 from app.schemas.category import CategoryOut
 
 router = APIRouter(prefix="/categories", tags=["categories"])
+
+
+def category_labels(categories: Sequence[Category]) -> dict[int, str]:
+    """English names with their parent for subcategories: "Clothing & Sarees › Sarees"."""
+    names = {c.id: c.name_en for c in categories}
+    return {
+        c.id: f"{names[c.parent_id]} › {c.name_en}" if c.parent_id in names else c.name_en
+        for c in categories
+    }
 
 
 @router.get("", response_model=list[CategoryOut])

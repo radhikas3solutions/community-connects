@@ -16,6 +16,7 @@ import {
   type GeoPoint,
   type Place,
 } from "@/lib/geo";
+import { withSubcategories } from "@/lib/categories";
 import type { Category, ItemCondition, Language, Listing, ListingImage, ListingType } from "@/lib/types";
 
 type Props = {
@@ -256,9 +257,9 @@ export function EditListingForm({ listing, categories, lang, t, conditions, type
         <Field label={t.category} htmlFor="category">
           <select id="category" value={f.category_id} onChange={set("category_id")} className={input}>
             <option value="">{t.none}</option>
-            {categories.map((c) => (
+            {withSubcategories(categories, lang).map(({ category: c, label }) => (
               <option key={c.id} value={c.id}>
-                {c.icon} {lang === "te" ? c.name_te : c.name_en}
+                {c.icon} {label}
               </option>
             ))}
           </select>

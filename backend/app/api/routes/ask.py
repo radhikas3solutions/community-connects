@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_current_profile, get_geocoder, get_search_agent, get_storage
 from app.api.routes.ai import ai_error, check_ai_rate_limit
 from app.api.routes.businesses import Near, directory_query, directory_search, to_out
+from app.api.routes.categories import category_labels
 from app.api.routes.listings import search_listings
 from app.core.config import Settings, get_settings
 from app.db.session import get_db
@@ -316,6 +317,7 @@ def ask(
     ).all()
     directory = [c for c in categories if c.kind == CategoryKind.BUSINESS]
     marketplace = [c for c in categories if c.kind == CategoryKind.MARKETPLACE]
+    labels = category_labels(marketplace)
     tools = DatabaseTools(
         db,
         settings,
@@ -346,7 +348,7 @@ def ask(
             [ChatMessage(m.role, m.content) for m in payload.messages],
             tools,
             [CategoryChoice(c.slug, c.name_en) for c in directory],
-            [CategoryChoice(c.slug, c.name_en) for c in marketplace],
+            [CategoryChoice(c.slug, labels[c.id]) for c in marketplace],
             payload.lang.value,
             date.today().isoformat(),
         )

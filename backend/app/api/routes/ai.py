@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_profile, get_drafter, get_geocoder, require_storage
 from app.api.photos import read_photos, store_photos
+from app.api.routes.categories import category_labels
 from app.api.routes.listings import fetch_listing_out
 from app.core.config import Settings, get_settings
 from app.db.session import get_db
@@ -203,10 +204,11 @@ def draft_listing(
         .where(Category.kind == CategoryKind.MARKETPLACE, Category.is_active.is_(True))
         .order_by(Category.sort_order)
     ).all()
+    labels = category_labels(categories)
     request = DraftRequest(
         images=[p.data for p in processed],
         listing_type=listing_type,
-        categories=[CategoryChoice(c.slug, c.name_en) for c in categories],
+        categories=[CategoryChoice(c.slug, labels[c.id]) for c in categories],
         seller_note=note,
     )
 

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { Container } from "@/components/ui/Container";
 import { getDictionary } from "@/i18n/server";
 import { getCategories, searchListings, searchProducts } from "@/lib/api";
+import { categoryName, parentFor, subcategories, topLevel } from "@/lib/categories";
 import { getViewerArea } from "@/lib/near";
 import { ScrollRow } from "@/components/ScrollRow";
 
@@ -46,6 +47,8 @@ export default async function ListingsPage({ searchParams }: { searchParams: Sea
     withShops ? searchProducts({ q: params.q, limit: "4" }) : null,
   ]);
   const shopHits = shopItems?.ok ? shopItems.data : null;
+  // Picking Clothing & Sarees (or one of its subcategories) offers Sarees, Men, ... below.
+  const parent = parentFor(cats.data, params.category);
 
   const typeTabs = [
     { value: undefined, label: t.browse.all },
@@ -102,9 +105,13 @@ export default async function ListingsPage({ searchParams }: { searchParams: Sea
       </nav>
 
       {cats.data.length > 0 && (
-        <ScrollRow as="nav" aria-label="Categories" className="mb-6 flex gap-2 pb-2 md:flex-wrap">
-          {cats.data.map((c) => {
-            const active = params.category === c.slug;
+        <ScrollRow
+          as="nav"
+          aria-label="Categories"
+          className={`flex gap-2 pb-2 md:flex-wrap ${parent ? "mb-2" : "mb-6"}`}
+        >
+          {topLevel(cats.data).map((c) => {
+            const active = params.category === c.slug || parent?.id === c.id;
             return (
               <Link
                 key={c.id}
@@ -116,6 +123,26 @@ export default async function ListingsPage({ searchParams }: { searchParams: Sea
                 lang={lang}
               >
                 {c.icon} {lang === "te" ? c.name_te : c.name_en}
+              </Link>
+            );
+          })}
+        </ScrollRow>
+      )}
+      {parent && (
+        <ScrollRow as="nav" aria-label="Subcategories" className="mb-6 flex gap-2 pb-2 md:flex-wrap">
+          {[parent, ...subcategories(cats.data, parent)].map((c) => {
+            const active = params.category === c.slug;
+            return (
+              <Link
+                key={c.id}
+                href={hrefWith({ category: c.slug })}
+                aria-current={active ? "page" : undefined}
+                className={`shrink-0 rounded-full px-3 py-1 text-sm ${
+                  active ? "bg-ink text-white" : "bg-brand-50 hover:bg-brand-100"
+                }`}
+                lang={lang}
+              >
+                {c.id === parent.id ? t.browse.all : `${c.icon} ${categoryName(c, lang)}`}
               </Link>
             );
           })}

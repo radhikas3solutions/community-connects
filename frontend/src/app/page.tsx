@@ -5,6 +5,7 @@ import { ButtonLink } from "@/components/ui/Button";
 import { Container } from "@/components/ui/Container";
 import { getDictionary } from "@/i18n/server";
 import { getCategories, searchListings, searchVendors } from "@/lib/api";
+import { topLevel } from "@/lib/categories";
 import { getViewerArea, nearParams } from "@/lib/near";
 import { vendorName } from "@/lib/shop";
 
@@ -25,7 +26,7 @@ export default async function HomePage() {
   const askForZip = Boolean(profile) && area?.source !== "profile";
   const areaLabel = area && area.source !== "missing" && area.label ? area.label : null;
 
-  const marketplace = cats.data.filter((c) => c.kind === "marketplace");
+  const marketplace = topLevel(cats.data.filter((c) => c.kind === "marketplace"));
   const general = marketplace.filter((c) => !c.is_community_specific);
   const community = marketplace.filter((c) => c.is_community_specific);
   const business = cats.data.filter((c) => c.kind === "business");

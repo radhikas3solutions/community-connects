@@ -93,7 +93,7 @@ def test_geo_search_radius_and_sort(db_client: TestClient) -> None:
 def test_search_filters(db_client: TestClient) -> None:
     _, h = _user()
     cats = {c["slug"]: c["id"] for c in db_client.get("/api/v1/categories").json()}
-    _create(db_client, h, title_en="Silk saree", category_id=cats["ethnic-wear"])
+    _create(db_client, h, title_en="Silk saree", category_id=cats["sarees"])
     _create(db_client, h, listing_type="free", title_en="Moving boxes", price_cents=None)
     _create(db_client, h, title_en="100% cotton kurta", category_id=cats["ethnic-wear"])
     _create(db_client, h, listing_type="rent", title_en="Party chairs, per day", price_cents=200)
@@ -102,8 +102,10 @@ def test_search_filters(db_client: TestClient) -> None:
     rentals = db_client.get("/api/v1/listings", params={"listing_type": "rent"}).json()
     assert [i["title_en"] for i in rentals["items"]] == ["Party chairs, per day"]
     assert (
-        db_client.get("/api/v1/listings", params={"category": "ethnic-wear"}).json()["total"] == 2
+        db_client.get("/api/v1/listings", params={"category": "ethnic-wear"}).json()["total"] == 1
     )
+    # A parent category includes its subcategories.
+    assert db_client.get("/api/v1/listings", params={"category": "clothing"}).json()["total"] == 2
     assert db_client.get("/api/v1/listings", params={"q": "saree"}).json()["total"] == 1
     # LIKE wildcard in the query is treated literally
     assert db_client.get("/api/v1/listings", params={"q": "100%"}).json()["total"] == 1

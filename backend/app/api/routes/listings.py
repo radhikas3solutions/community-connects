@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, 
 from geoalchemy2 import Geography, Geometry
 from geoalchemy2.elements import WKTElement
 from sqlalchemy import ColumnElement, Select, cast, func, literal_column, or_, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from app.api.deps import (
     get_current_profile,
@@ -181,8 +181,12 @@ def search_listings(
     if listing_type:
         filters.append(Listing.listing_type == listing_type)
     if category:
-        stmt = stmt.join(Category, Listing.category_id == Category.id)
-        filters.append(Category.slug == category)
+        # A parent category (Clothing & Sarees) includes its subcategories (Sarees, Men, ...).
+        parent = aliased(Category)
+        stmt = stmt.join(Category, Listing.category_id == Category.id).outerjoin(
+            parent, Category.parent_id == parent.id
+        )
+        filters.append(or_(Category.slug == category, parent.slug == category))
     if country:
         filters.append(Listing.country == country.upper())
     if west is not None and south is not None and east is not None and north is not None:
