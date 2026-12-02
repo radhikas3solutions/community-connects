@@ -16,7 +16,7 @@ export function Header({ t, lang, signedIn }: { t: Dictionary; lang: Language; s
           <span className="hidden sm:inline">{t.brand}</span>
         </Link>
 
-        <nav aria-label="Main" className="ml-4 hidden items-center gap-1 text-sm font-medium md:flex">
+        <nav aria-label="Main" className="ml-4 hidden items-center gap-1 text-sm font-medium whitespace-nowrap lg:flex">
           <Link href="/listings" className="rounded-full px-3 py-2 text-ink/80 hover:bg-brand-50 hover:text-ink">
             {t.nav.browse}
           </Link>
@@ -34,7 +34,7 @@ export function Header({ t, lang, signedIn }: { t: Dictionary; lang: Language; s
           </span>
         </nav>
 
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex items-center gap-2 whitespace-nowrap">
           <LanguageToggle lang={lang} />
           {signedIn ? (
             <ButtonLink href="/account" variant="secondary" size="sm">
@@ -50,7 +50,7 @@ export function Header({ t, lang, signedIn }: { t: Dictionary; lang: Language; s
 
       <nav
         aria-label="Main (mobile)"
-        className="border-t border-line md:hidden"
+        className="border-t border-line lg:hidden"
       >
         <Container>
           <ScrollRow className="flex justify-between gap-1 py-1.5 text-sm font-medium whitespace-nowrap">

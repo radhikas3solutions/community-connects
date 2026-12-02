@@ -39,7 +39,7 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Se
     searchDirectory({ ...params, limit: "48" }),
   ]);
   const d = t.directory;
-  const select = "h-11 rounded-full border border-line bg-surface px-4";
+  const select = "h-11 w-full min-w-0 rounded-full border border-line bg-surface px-4";
 
   return (
     <Container className="py-8">
@@ -62,7 +62,11 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Se
         </div>
       </div>
 
-      <form action="/directory" className="mb-6 grid gap-2 md:grid-cols-[1fr_auto_auto_auto_auto]" role="search">
+      <form
+        action="/directory"
+        className="mb-6 grid gap-2 md:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))_auto]"
+        role="search"
+      >
         <label htmlFor="q" className="sr-only">
           {d.search}
         </label>
@@ -71,7 +75,7 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Se
           name="q"
           defaultValue={params.q}
           placeholder={d.search}
-          className="h-11 rounded-full border border-line bg-surface px-4"
+          className="h-11 w-full min-w-0 rounded-full border border-line bg-surface px-4 md:col-span-2 lg:col-span-1"
         />
         <label htmlFor="category" className="sr-only">
           {t.entryForm.category}
