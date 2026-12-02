@@ -67,7 +67,8 @@ test.describe("UI foundation", () => {
   test("classifieds page has search and listing-type filters", async ({ page }) => {
     await page.goto("/listings?listing_type=free");
     await expect(page.getByRole("heading", { level: 1, name: "Classifieds" })).toBeVisible();
-    await expect(page.getByRole("searchbox").or(page.getByPlaceholder("Search classifieds"))).toBeVisible();
+    // The page's own search box (the header has a site-wide one too).
+    await expect(page.getByRole("main").getByPlaceholder("Search classifieds")).toBeVisible();
     await expect(page.getByRole("link", { name: "Free", exact: true })).toHaveAttribute("aria-current", "page");
   });
 
