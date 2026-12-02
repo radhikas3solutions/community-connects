@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, s
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_profile, get_drafter, require_storage
+from app.api.deps import get_current_profile, get_drafter, get_geocoder, require_storage
 from app.api.photos import read_photos, store_photos
 from app.api.routes.listings import fetch_listing_out
 from app.core.config import Settings, get_settings
@@ -25,6 +25,8 @@ from app.services.ai_listing import (
     ListingDraft,
     ListingDrafter,
 )
+from app.services.geocode import Geocoder
+from app.services.near_me import locate_listing
 from app.services.storage import PhotoStorage
 
 log = logging.getLogger(__name__)
@@ -178,6 +180,7 @@ def draft_listing(
     profile: Profile = Depends(get_current_profile),
     storage: PhotoStorage = Depends(require_storage),
     drafter: ListingDrafter = Depends(get_drafter),
+    geocoder: Geocoder = Depends(get_geocoder),
 ) -> ListingOut:
     """Creates a listing in `draft` status. The seller edits it, then publishes it with
     `PATCH /listings/{id}` and `{"status": "active"}`."""
@@ -229,6 +232,7 @@ def draft_listing(
         )
 
     listing = build_listing(draft, listing_type, profile, {c.slug: c.id for c in categories})
+    locate_listing(listing, geocoder)
     db.add(listing)
     db.flush()
     try:

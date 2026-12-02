@@ -303,3 +303,48 @@ def test_backfill_continues_in_a_new_job(db_client: TestClient) -> None:
         assert db.scalars(select(Job.kind)).all() == [BACKFILL_KIND]  # more to do
         assert backfill_businesses(db, geocoder, max_lookups=2, pause=lambda _s: None) == 1
     assert len(geocoder.area_calls) == 3
+
+
+# ---------------------------------------------------------------- listings
+
+LISTINGS = "/api/v1/listings"
+
+
+def test_listings_without_a_map_pick_show_up_near_you(db_client: TestClient) -> None:
+    """A listing with only a ZIP (as AI drafts get from the profile) still shows "near you"."""
+    aldie, richmond = (38.9757, -77.6411), (37.5407, -77.4360)
+    _use_geocoder(
+        db_client,
+        FakeGeocoder(areas={"20105": aldie, "23220": richmond}, unknown={"20166"}),
+    )
+    _, h = _user(db_client)
+
+    def post(title: str, zip_code: str) -> dict:
+        body = {"listing_type": "sell", "title_en": title, "price_cents": 4000}
+        body["zip_code"] = zip_code
+        r = db_client.post(LISTINGS, json=body, headers=h)
+        assert r.status_code == 201, r.text
+        return r.json()
+
+    crib = post("Aldie crib", "20105")
+    assert crib["location"] == {"lat": 38.98, "lng": -77.64}  # its ZIP's centre, ~1 km
+    far = post("Richmond stroller", "23220")
+    unplaced = post("Sterling high chair", "20166")  # the ZIP can't be found
+    assert unplaced["location"] is None
+
+    near = {"lat": ASHBURN[0], "lng": ASHBURN[1], "radius_km": 40, "sort": "nearest"}
+
+    def titles(**extra) -> list[str]:
+        r = db_client.get(LISTINGS, params={**near, **extra})
+        assert r.status_code == 200, r.text
+        return [i["title_en"] for i in r.json()["items"]]
+
+    assert titles() == ["Aldie crib"]
+    # Listings with no point still show to people in their own ZIP, after the mapped ones.
+    assert titles(zip="20166") == ["Aldie crib", "Sterling high chair"]
+    assert titles(zip="SW1A 1AA") == ["Aldie crib"]  # any postcode is accepted
+
+    # Moving a listing to another ZIP moves its point.
+    r = db_client.patch(f"{LISTINGS}/{far['id']}", json={"zip_code": "20105"}, headers=h)
+    assert r.json()["location"] == {"lat": 38.98, "lng": -77.64}
+    assert sorted(titles()) == ["Aldie crib", "Richmond stroller"]

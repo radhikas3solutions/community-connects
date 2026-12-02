@@ -19,7 +19,7 @@ from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
-from app.models import Business, Profile
+from app.models import Business, Listing, Profile
 from app.models.enums import DirectoryStatus
 from app.services import jobs
 from app.services.geocode import (
@@ -97,6 +97,25 @@ def needs_location(profile: Profile) -> bool:
         and profile.location is None
         and profile.location_checked_at is None
     )
+
+
+# ---------------------------------------------------------------- listings
+
+LISTING_PRECISION = 2  # ~1 km, like a pickup point the seller picks on the map
+
+
+def locate_listing(listing: Listing, geocoder: Geocoder) -> None:
+    """A listing with no map point gets the centre of its ZIP / town, so it shows up "near
+    you" (the caller commits). Never raises: on trouble the point just stays empty."""
+    if listing.location is not None or not (listing.zip_code or listing.city):
+        return
+    try:
+        found = _area(geocoder, listing.zip_code, listing.city, listing.country)
+    except GeocoderUnavailable as exc:
+        log.warning("near_me.listing_geocoder_unavailable id=%s error=%s", listing.id, exc)
+        return
+    if found is not None:
+        listing.location = point(found.lat, found.lng, precision=LISTING_PRECISION)
 
 
 # ---------------------------------------------------------------- directory entries

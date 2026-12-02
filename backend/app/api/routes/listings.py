@@ -8,15 +8,23 @@ from geoalchemy2.elements import WKTElement
 from sqlalchemy import ColumnElement, Select, cast, func, literal_column, or_, select
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_profile, get_optional_user, get_storage, require_storage
+from app.api.deps import (
+    get_current_profile,
+    get_geocoder,
+    get_optional_user,
+    get_storage,
+    require_storage,
+)
 from app.api.photos import read_photos, store_photos
 from app.core.config import Settings, get_settings
 from app.core.security import AuthUser
 from app.db.session import get_db
 from app.models import Category, Listing, ListingImage, Profile
 from app.models.enums import ListingStatus, ListingType, UserRole
-from app.schemas.common import GeoPoint, Page
+from app.schemas.common import POSTCODE_PATTERN, GeoPoint, Page
 from app.schemas.listing import PRICED, ListingCreate, ListingImageOut, ListingOut, ListingUpdate
+from app.services.geocode import Geocoder
+from app.services.near_me import locate_listing
 from app.services.storage import PhotoStorage
 
 router = APIRouter(prefix="/listings", tags=["listings"])
@@ -139,6 +147,11 @@ def search_listings(
     lat: float | None = Query(default=None, ge=-90, le=90),
     lng: float | None = Query(default=None, ge=-180, le=180),
     radius_km: float | None = Query(default=None, gt=0, le=200),
+    zip: str | None = Query(
+        default=None,
+        pattern=POSTCODE_PATTERN,
+        description="With lat/lng and radius: also include listings in this ZIP not on the map",
+    ),
     country: str | None = Query(default=None, pattern="^[A-Za-z]{2}$"),
     west: float | None = Query(default=None, ge=-180, le=180),
     south: float | None = Query(default=None, ge=-90, le=90),
@@ -179,7 +192,14 @@ def search_listings(
         clause, tsquery = text_match(q)
         filters.append(clause)
     if origin is not None and radius_km:
-        filters.append(func.ST_DWithin(Listing.location, cast(origin, Geography), radius_km * 1000))
+        within = func.ST_DWithin(Listing.location, cast(origin, Geography), radius_km * 1000)
+        if zip:
+            # Older listings have a ZIP but no map point: show them to their own ZIP.
+            same_zip = Listing.location.is_(None) & (
+                func.upper(func.trim(Listing.zip_code)) == zip.strip().upper()
+            )
+            within = or_(within, same_zip)
+        filters.append(within)
     stmt = stmt.where(*filters)
 
     total = db.scalar(select(func.count()).select_from(stmt.order_by(None).subquery())) or 0
@@ -236,12 +256,14 @@ def create_listing(
     db: Session = Depends(get_db),
     profile: Profile = Depends(get_current_profile),
     storage: PhotoStorage | None = Depends(get_storage),
+    geocoder: Geocoder = Depends(get_geocoder),
 ) -> ListingOut:
     _validate_category(db, payload.category_id)
     data = payload.model_dump(exclude={"location"})
     listing = Listing(**data, owner_id=profile.id)
     if payload.location:
         listing.location = _point(payload.location)
+    locate_listing(listing, geocoder)
     db.add(listing)
     db.commit()
     return fetch_listing_out(db, listing.id, storage)
@@ -254,6 +276,7 @@ def update_listing(
     db: Session = Depends(get_db),
     profile: Profile = Depends(get_current_profile),
     storage: PhotoStorage | None = Depends(get_storage),
+    geocoder: Geocoder = Depends(get_geocoder),
 ) -> ListingOut:
     listing = _get_owned(db, listing_id, profile)
     changes = payload.model_dump(exclude_unset=True, exclude={"location"})
@@ -268,6 +291,9 @@ def update_listing(
         setattr(listing, key, value)
     if "location" in payload.model_fields_set:
         listing.location = _point(payload.location) if payload.location else None
+    elif {"city", "zip_code", "country"} & changes.keys():
+        listing.location = None  # moved: look the new ZIP / town up below
+    locate_listing(listing, geocoder)
     if listing.listing_type == ListingType.FREE and listing.price_cents:
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT, "Free listings cannot have a price"

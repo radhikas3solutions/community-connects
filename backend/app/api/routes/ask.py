@@ -234,6 +234,7 @@ class DatabaseTools:
                 lat=None,
                 lng=None,
                 radius_km=None,
+                zip=None,
                 country=None,
                 west=None,
                 south=None,
