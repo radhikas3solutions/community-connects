@@ -8,15 +8,17 @@ import { getCategories, searchListings, searchVendors } from "@/lib/api";
 import { getViewerArea, nearParams } from "@/lib/near";
 import { vendorName } from "@/lib/shop";
 
+// One list of the newest classifieds (3 rows of 5 on desktop, 5 rows of 3 on tablets).
+const LATEST_COUNT = 15;
+
 export default async function HomePage() {
   const { area, profile } = await getViewerArea();
   const near = nearParams(area);
   const hasArea = Object.keys(near).length > 0;
-  const [{ lang, t }, cats, recent, nearListings, nearShops] = await Promise.all([
+  const [{ lang, t }, cats, recent, nearShops] = await Promise.all([
     getDictionary(),
     getCategories(),
-    searchListings({ limit: "8", sort: "newest" }),
-    hasArea ? searchListings({ ...near, limit: "8" }) : null,
+    searchListings({ limit: String(LATEST_COUNT), sort: "newest" }),
     hasArea ? searchVendors({ lat: near.lat, lng: near.lng, radius_km: "80", limit: "6" }) : null,
   ]);
   // A member without a ZIP (or one we couldn't find) is asked for it.
@@ -89,6 +91,20 @@ export default async function HomePage() {
           </p>
         )}
 
+        <Section title={t.home.recent} action={{ href: "/listings", label: t.home.seeAll }}>
+          {recent.data.items.length ? (
+            <ul className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 lg:grid-cols-5">
+              {recent.data.items.map((l) => (
+                <li key={l.id}>
+                  <ListingCard listing={l} lang={lang} t={t} />
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="rounded-xl border border-dashed border-line p-8 text-center text-muted">{t.listing.empty}</p>
+          )}
+        </Section>
+
         {askForZip && (
           <p className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand-200 bg-brand-50 p-4 text-sm">
             <span>📍 {t.home.addZip}</span>
@@ -98,7 +114,7 @@ export default async function HomePage() {
           </p>
         )}
 
-        {hasArea && (
+        {nearShops?.data.items.length ? (
           <div className="space-y-8">
             <div className="flex flex-wrap items-baseline justify-between gap-3">
               <h2 className="text-2xl font-bold">
@@ -114,59 +130,29 @@ export default async function HomePage() {
             </div>
             {area?.source === "ip" && <p className="-mt-6 text-xs text-muted">{t.home.fromIp}</p>}
 
-            <Section title={t.home.listingsNear} action={{ href: `/listings?${new URLSearchParams(near)}`, label: t.home.seeAll }}>
-              {nearListings?.data.items.length ? (
-                <ul className="grid grid-cols-2 gap-4 md:grid-cols-4">
-                  {nearListings.data.items.map((l) => (
-                    <li key={l.id}>
-                      <ListingCard listing={l} lang={lang} t={t} />
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="rounded-xl border border-dashed border-line p-6 text-center text-muted">{t.home.nothingNear}</p>
-              )}
-            </Section>
-
-            {nearShops?.data.items.length ? (
-              <Section title={t.home.shopsNear} action={{ href: "/marketplace", label: t.home.seeAll }}>
-                <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                  {nearShops.data.items.map((v) => (
-                    <li key={v.id}>
-                      <Link
-                        href={`/marketplace/${v.slug}`}
-                        className="flex items-center gap-3 rounded-xl border border-line bg-surface p-3 hover:border-brand-600"
-                      >
-                        <span aria-hidden className="text-2xl">🏪</span>
-                        <span className="min-w-0">
-                          <span className="block truncate font-medium">
-                            {vendorName(v, lang)}
-                            {v.is_verified && <span className="ml-1 text-brand-700">✓</span>}
-                          </span>
-                          {v.city && <span className="block truncate text-sm text-muted">{v.city}</span>}
+            <Section title={t.home.shopsNear} action={{ href: "/marketplace", label: t.home.seeAll }}>
+              <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {nearShops.data.items.map((v) => (
+                  <li key={v.id}>
+                    <Link
+                      href={`/marketplace/${v.slug}`}
+                      className="flex items-center gap-3 rounded-xl border border-line bg-surface p-3 hover:border-brand-600"
+                    >
+                      <span aria-hidden className="text-2xl">🏪</span>
+                      <span className="min-w-0">
+                        <span className="block truncate font-medium">
+                          {vendorName(v, lang)}
+                          {v.is_verified && <span className="ml-1 text-brand-700">✓</span>}
                         </span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </Section>
-            ) : null}
+                        {v.city && <span className="block truncate text-sm text-muted">{v.city}</span>}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </Section>
           </div>
-        )}
-
-        <Section title={t.home.recent} action={{ href: "/listings", label: t.home.seeAll }}>
-          {recent.data.items.length ? (
-            <ul className="grid grid-cols-2 gap-4 md:grid-cols-4">
-              {recent.data.items.map((l) => (
-                <li key={l.id}>
-                  <ListingCard listing={l} lang={lang} t={t} />
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="rounded-xl border border-dashed border-line p-8 text-center text-muted">{t.listing.empty}</p>
-          )}
-        </Section>
+        ) : null}
 
         {general.length > 0 && (
           <Section title={t.home.marketplace}>
