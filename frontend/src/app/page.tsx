@@ -1,11 +1,10 @@
 import Link from "next/link";
 import { CategoryGrid } from "@/components/CategoryGrid";
-import { BusinessCard } from "@/components/BusinessCard";
 import { ListingCard } from "@/components/ListingCard";
 import { ButtonLink } from "@/components/ui/Button";
 import { Container } from "@/components/ui/Container";
 import { getDictionary } from "@/i18n/server";
-import { getCategories, searchDirectory, searchListings, searchVendors } from "@/lib/api";
+import { getCategories, searchListings, searchVendors } from "@/lib/api";
 import { getViewerArea, nearParams } from "@/lib/near";
 import { vendorName } from "@/lib/shop";
 
@@ -13,12 +12,11 @@ export default async function HomePage() {
   const { area, profile } = await getViewerArea();
   const near = nearParams(area);
   const hasArea = Object.keys(near).length > 0;
-  const [{ lang, t }, cats, recent, nearListings, nearRestaurants, nearShops] = await Promise.all([
+  const [{ lang, t }, cats, recent, nearListings, nearShops] = await Promise.all([
     getDictionary(),
     getCategories(),
     searchListings({ limit: "8", sort: "newest" }),
     hasArea ? searchListings({ ...near, limit: "8" }) : null,
-    hasArea ? searchDirectory({ ...near, category: "restaurants", limit: "6" }) : null,
     hasArea ? searchVendors({ lat: near.lat, lng: near.lng, radius_km: "80", limit: "6" }) : null,
   ]);
   // A member without a ZIP (or one we couldn't find) is asked for it.
@@ -129,21 +127,6 @@ export default async function HomePage() {
                 <p className="rounded-xl border border-dashed border-line p-6 text-center text-muted">{t.home.nothingNear}</p>
               )}
             </Section>
-
-            {nearRestaurants?.data.items.length ? (
-              <Section
-                title={t.home.restaurantsNear}
-                action={{ href: `/directory?${new URLSearchParams({ ...near, category: "restaurants" })}`, label: t.home.seeAll }}
-              >
-                <ul className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-                  {nearRestaurants.data.items.map((b) => (
-                    <li key={b.id}>
-                      <BusinessCard business={b} lang={lang} t={t} />
-                    </li>
-                  ))}
-                </ul>
-              </Section>
-            ) : null}
 
             {nearShops?.data.items.length ? (
               <Section title={t.home.shopsNear} action={{ href: "/marketplace", label: t.home.seeAll }}>

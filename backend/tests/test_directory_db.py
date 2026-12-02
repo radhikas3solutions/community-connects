@@ -91,7 +91,7 @@ def test_member_submission_waits_for_review(db_client: TestClient) -> None:
     assert entry["website"] is None and entry["can_edit"] is True
 
     # Not public yet
-    assert db_client.get(API).json()["total"] == 0
+    assert db_client.get(API, params={"category": "restaurants"}).json()["total"] == 0
     assert db_client.get(f"{API}/{entry['id']}").status_code == 404
     _, stranger = _user(db_client)
     assert db_client.get(f"{API}/{entry['id']}", headers=stranger).status_code == 404
@@ -109,7 +109,7 @@ def test_member_submission_waits_for_review(db_client: TestClient) -> None:
     public = db_client.get(f"{API}/{entry['id']}").json()
     assert public["phone"] == "(703) 555-0100" and public["address"] == "44 Main St"
     assert public["can_edit"] is False and public["contact_hidden"] is False
-    assert db_client.get(API).json()["total"] == 1
+    assert db_client.get(API, params={"category": "restaurants"}).json()["total"] == 1
 
 
 def test_staff_entries_are_live_immediately(db_client: TestClient) -> None:
@@ -218,10 +218,15 @@ def test_search_filters(db_client: TestClient) -> None:
     def names(**params) -> list[str]:
         return [e["name"] for e in db_client.get(API, params=params).json()["items"]]
 
-    assert names() == ["Dulles Dosa House", "Godavari Kitchen", "Lakshmi"]
+    # Restaurants show only when searched for or picked as the category.
+    assert names() == ["Lakshmi"]
+    assert names(category="restaurants") == ["Dulles Dosa House", "Godavari Kitchen"]
     assert names(category="helpers") == ["Lakshmi"]
-    assert names(kind="business") == ["Dulles Dosa House", "Godavari Kitchen"]
-    assert names(language="te") == ["Godavari Kitchen", "Lakshmi"]
+    assert names(kind="business") == []
+    both = ["Dulles Dosa House", "Godavari Kitchen"]
+    assert names(kind="business", category="restaurants") == both
+    assert names(language="te") == ["Lakshmi"]
+    assert names(language="te", category="restaurants") == ["Godavari Kitchen"]
     assert names(city="herndon") == ["Lakshmi"]  # matches the service area
     assert names(q="dosa") == ["Dulles Dosa House"]
     assert names(q="biryani") == ["Godavari Kitchen"]  # stemmed description match

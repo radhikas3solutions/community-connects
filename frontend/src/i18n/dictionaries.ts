@@ -16,7 +16,6 @@ const en = {
   },
   search: {
     label: "Search AskMitra",
-    placeholder: "Search for anything: crib, sarees, party chairs…",
     button: "Search",
   },
   home: {
@@ -897,7 +896,6 @@ const te: Dictionary = {
   },
   search: {
     label: "ఆస్క్ మిత్రలో వెతకండి",
-    placeholder: "ఏదైనా వెతకండి: క్రిబ్, చీరలు, పార్టీ కుర్చీలు…",
     button: "వెతకండి",
   },
   home: {

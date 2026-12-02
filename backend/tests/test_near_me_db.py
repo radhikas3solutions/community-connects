@@ -160,7 +160,7 @@ def test_directory_search_near_a_point(db_client: TestClient) -> None:
     _place(richmond, (37.5407, -77.4360))  # ~167 km
     _place(no_point, None)
 
-    near = {"lat": ASHBURN[0], "lng": ASHBURN[1]}
+    near = {"lat": ASHBURN[0], "lng": ASHBURN[1], "category": "restaurants"}
     r = db_client.get(API, params={**near, "sort": "nearest"})
     assert r.status_code == 200, r.text
     page = r.json()
@@ -188,7 +188,7 @@ def test_directory_search_near_a_point(db_client: TestClient) -> None:
     assert [b["name"] for b in r.json()["items"]][-1] == "Brambleton Chaat"
 
     # Without a point nothing changes, and there are no distances.
-    r = db_client.get(API)
+    r = db_client.get(API, params={"category": "restaurants"})
     assert r.json()["total"] == 4
     assert all(b["distance_km"] is None for b in r.json()["items"])
 

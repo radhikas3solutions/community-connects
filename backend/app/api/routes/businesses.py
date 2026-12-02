@@ -125,6 +125,11 @@ class Near:
     zip_code: str | None = None
 
 
+# Shown only when someone searches or picks their category: thousands of imported
+# restaurants would otherwise crowd out everything else when browsing.
+HIDDEN_UNLESS_ASKED = ("restaurants",)
+
+
 def directory_search(
     db: Session,
     *,
@@ -155,6 +160,10 @@ def directory_search(
     if category:
         stmt = stmt.join(Category, Business.category_id == Category.id).where(
             Category.slug == category
+        )
+    elif not (q and q.strip()):
+        stmt = stmt.outerjoin(Category, Business.category_id == Category.id).where(
+            or_(Category.slug.is_(None), Category.slug.not_in(HIDDEN_UNLESS_ASKED))
         )
     if kind:
         stmt = stmt.where(Business.kind == kind)

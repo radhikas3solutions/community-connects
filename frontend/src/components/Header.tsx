@@ -19,8 +19,7 @@ function SearchBar({ t, id, className = "" }: { t: Dictionary["search"]; id: str
         type="search"
         required
         maxLength={200}
-        placeholder={t.placeholder}
-        className="h-11 w-full min-w-0 rounded-full border-2 border-ink/80 bg-surface pr-14 pl-5 text-[0.95rem] placeholder:text-muted focus:border-ink focus:outline-none"
+        className="h-11 w-full min-w-0 rounded-full border-2 border-ink/80 bg-surface pr-14 pl-5 text-[0.95rem] focus:border-ink focus:outline-none"
       />
       <button
         type="submit"
