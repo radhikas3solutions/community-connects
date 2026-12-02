@@ -222,25 +222,40 @@ class DatabaseTools:
         if args.category_slug and args.category_slug not in self._marketplace_slugs:
             raise ValueError(f"Unknown marketplace category {args.category_slug!r}")
         query = (args.query or "")[:100] or None
-        page = search_listings(
-            db=self._db,
-            settings=self._settings,
-            storage=self._storage,
-            q=query,
-            listing_type=ListingType(args.listing_type) if args.listing_type else None,
-            category=args.category_slug,
-            lat=None,
-            lng=None,
-            radius_km=None,
-            country=None,
-            west=None,
-            south=None,
-            east=None,
-            north=None,
-            sort="relevance" if query else "newest",
-            limit=TOOL_LIMIT,
-            offset=0,
-        )
+
+        def run(category: str | None) -> Any:
+            return search_listings(
+                db=self._db,
+                settings=self._settings,
+                storage=self._storage,
+                q=query,
+                listing_type=ListingType(args.listing_type) if args.listing_type else None,
+                category=category,
+                lat=None,
+                lng=None,
+                radius_km=None,
+                country=None,
+                west=None,
+                south=None,
+                east=None,
+                north=None,
+                sort="relevance" if query else "newest",
+                limit=TOOL_LIMIT,
+                offset=0,
+            )
+
+        page = run(args.category_slug)
+        note = None
+        # Sellers often file an item under a neighbouring category (a crib under Furniture,
+        # not Kids & Baby). When the keywords match nothing in the chosen category, look
+        # everywhere instead of telling the person there is nothing.
+        if page.total == 0 and query and args.category_slug:
+            page = run(None)
+            if page.total:
+                note = (
+                    f"Nothing matched in {args.category_slug}; these match the keywords "
+                    "in other categories."
+                )
         results = []
         for item in page.items:
             self.listings[str(item.id)] = item
@@ -258,7 +273,7 @@ class DatabaseTools:
                     "about": _clip(item.description_en, 200),
                 }
             )
-        return {"total": page.total, "results": results}
+        return {"total": page.total, "results": results, **({"note": note} if note else {})}
 
 
 def _pick(ids: list[str], found: dict[str, Any]) -> list[Any]:

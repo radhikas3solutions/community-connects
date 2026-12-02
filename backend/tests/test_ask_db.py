@@ -147,6 +147,40 @@ def test_dentist_near_aldie(ask: tuple[TestClient, FakeAgent]) -> None:
     assert "furniture" in {c.slug for c in marketplace}
 
 
+def test_marketplace_looks_in_other_categories(ask: tuple[TestClient, FakeAgent]) -> None:
+    """A crib filed under Furniture is still found when the search asks for Kids & Baby."""
+    client, fake = ask
+    _, h = _user(client)
+    body = {
+        "listing_type": "sell",
+        "title_en": "Natural wood baby crib with slatted sides",
+        "price_cents": 4000,
+        "category_id": _category_id("furniture"),
+    }
+    r = client.post("/api/v1/listings", json=body, headers=h)
+    assert r.status_code == 201, r.text
+    crib = r.json()["id"]
+    seen: dict[str, dict] = {}
+
+    def script(tools: SearchTools) -> SearchAnswer:
+        seen["crib"] = tools.search_marketplace(
+            SearchMarketplaceArgs(query="crib", category_slug="kids-baby", listing_type=None)
+        )
+        seen["no_keywords"] = tools.search_marketplace(
+            SearchMarketplaceArgs(query=None, category_slug="kids-baby", listing_type=None)
+        )
+        return SearchAnswer(reply="One crib for $40.", business_ids=[], listing_ids=[crib])
+
+    fake.script = script
+    r = client.post(URL, json=_ask("buy a crib"), headers=h)
+    assert r.status_code == 200, r.text
+    assert [x["id"] for x in seen["crib"]["results"]] == [crib]
+    assert "note" in seen["crib"]
+    # Browsing a category without keywords stays in that category.
+    assert crib not in [x["id"] for x in seen["no_keywords"]["results"]]
+    assert [x["id"] for x in r.json()["listings"]] == [crib]
+
+
 def test_marketplace_tool_and_bad_arguments(ask: tuple[TestClient, FakeAgent]) -> None:
     client, fake = ask
     _, h = _user(client)
