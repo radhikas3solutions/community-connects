@@ -58,7 +58,7 @@ def test_profile_jit_provisioned_and_updatable(db_client: TestClient) -> None:
 def test_categories_seeded_bilingual(db_client: TestClient) -> None:
     cats = db_client.get("/api/v1/categories", params={"kind": "business"}).json()
     slugs = {c["slug"] for c in cats}
-    assert {"indian-grocery", "temples", "priests-pooja"} <= slugs
+    assert {"indian-grocery", "temples", "priests-pooja", "event-decor"} <= slugs
     assert all(c["name_te"] for c in cats)
 
 

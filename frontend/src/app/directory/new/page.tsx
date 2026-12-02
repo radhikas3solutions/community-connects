@@ -9,9 +9,15 @@ import { BusinessForm } from "../BusinessForm";
 
 export const metadata: Metadata = { title: "Add to the directory" };
 
-export default async function NewBusinessPage() {
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
+
+/** `?category=event-decor` opens the form with that category picked: a link to share with a trade. */
+export default async function NewBusinessPage({ searchParams }: { searchParams: SearchParams }) {
+  const { category } = await searchParams;
+  const initialCategory = typeof category === "string" ? category : undefined;
   const session = await getSession();
-  if (!session) redirect("/login?next=/directory/new");
+  const here = `/directory/new${initialCategory ? `?category=${encodeURIComponent(initialCategory)}` : ""}`;
+  if (!session) redirect(`/login?next=${encodeURIComponent(here)}`);
   const [{ lang, t }, cats] = await Promise.all([getDictionary(), getCategories("business")]);
 
   return (
@@ -25,7 +31,7 @@ export default async function NewBusinessPage() {
           💬 {t.assistant.cta}
         </Link>
       </p>
-      <BusinessForm categories={cats.data} lang={lang} t={t.entryForm} languageNames={t.directory.languageNames} />
+      <BusinessForm categories={cats.data} initialCategory={initialCategory} lang={lang} t={t.entryForm} languageNames={t.directory.languageNames} />
     </Container>
   );
 }

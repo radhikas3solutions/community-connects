@@ -91,7 +91,8 @@ def _product(client: TestClient, headers: dict, vendor_id: str, **body) -> dict:
 def test_shop_categories_seeded(client: TestClient) -> None:
     cats = client.get("/api/v1/categories", params={"kind": "shop"}).json()
     slugs = {c["slug"] for c in cats}
-    assert {"shop-clothing", "shop-jewelry", "shop-books", "shop-caterers"} <= slugs
+    expected = {"shop-clothing", "shop-jewelry", "shop-books", "shop-caterers", "shop-event-decor"}
+    assert expected <= slugs
     assert all(c["name_te"] for c in cats)
 
 

@@ -10,6 +10,8 @@ import type { Business, Category, EntryKind, Language } from "@/lib/types";
 type Props = {
   business?: Business;
   categories: Category[];
+  /** Slug of the category to pick for a new entry, from a sign-up link (?category=…). */
+  initialCategory?: string;
   lang: Language;
   t: Dictionary["entryForm"];
   languageNames: Record<string, string>;
@@ -58,11 +60,15 @@ function Field({
   );
 }
 
-export function BusinessForm({ business, categories, lang, t, languageNames }: Props) {
+export function BusinessForm({ business, categories, initialCategory, lang, t, languageNames }: Props) {
   const router = useRouter();
   const editing = Boolean(business);
   const [kind, setKind] = useState<EntryKind>(business?.kind ?? "business");
-  const [categoryId, setCategoryId] = useState(business?.category ? String(business.category.id) : "");
+  const [categoryId, setCategoryId] = useState(() => {
+    if (business) return business.category ? String(business.category.id) : "";
+    const picked = categories.find((c) => c.slug === initialCategory);
+    return picked ? String(picked.id) : "";
+  });
   const [f, setF] = useState<Record<TextField, string>>(
     () => Object.fromEntries(TEXT_FIELDS.map((k) => [k, business?.[k] ?? ""])) as Record<TextField, string>,
   );

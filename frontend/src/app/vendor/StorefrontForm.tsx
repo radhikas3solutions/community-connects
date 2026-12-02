@@ -41,12 +41,14 @@ const orNull = (s: string) => s.trim() || null;
 type Props = {
   vendor?: Vendor;
   categories: Category[];
+  /** Slug of the category to pick for a new shop, from a sign-up link (?category=…). */
+  initialCategory?: string;
   lang: Language;
   t: Dictionary["vendor"]["form"];
 };
 
 /** Create a shop (no `vendor`) or edit its details. */
-export function StorefrontForm({ vendor, categories, lang, t }: Props) {
+export function StorefrontForm({ vendor, categories, initialCategory, lang, t }: Props) {
   const router = useRouter();
   const [f, setF] = useState<Record<TextField, string>>(
     () => Object.fromEntries(TEXT_FIELDS.map((k) => [k, (vendor?.[k] as string | null) ?? ""])) as Record<TextField, string>,
@@ -59,7 +61,11 @@ export function StorefrontForm({ vendor, categories, lang, t }: Props) {
   const [showExact, setShowExact] = useState(vendor?.show_exact_address ?? true);
   const [found, setFound] = useState<string | null>(vendor?.formatted_address ?? null);
   const countries = countryOptions(lang === "te" ? "te" : "en");
-  const [categoryId, setCategoryId] = useState(vendor?.category ? String(vendor.category.id) : "");
+  const [categoryId, setCategoryId] = useState(() => {
+    if (vendor) return vendor.category ? String(vendor.category.id) : "";
+    const picked = categories.find((c) => c.slug === initialCategory);
+    return picked ? String(picked.id) : "";
+  });
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const set = (key: TextField) => (e: { target: { value: string } }) => {

@@ -9,10 +9,16 @@ import { StorefrontForm } from "../StorefrontForm";
 
 export const metadata: Metadata = { title: "Open your shop" };
 
-export default async function JoinPage() {
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
+
+/** `?category=shop-event-decor` opens the form with that category picked: a link to share with a trade. */
+export default async function JoinPage({ searchParams }: { searchParams: SearchParams }) {
+  const { category } = await searchParams;
+  const initialCategory = typeof category === "string" ? category : undefined;
+  const here = `/vendor/join${initialCategory ? `?category=${encodeURIComponent(initialCategory)}` : ""}`;
   const [{ lang, t }, { vendor }, cats] = await Promise.all([
     getDictionary(),
-    loadMyVendor("/vendor/join"),
+    loadMyVendor(here),
     getCategories("shop"),
   ]);
   if (vendor) redirect("/vendor");
@@ -28,7 +34,7 @@ export default async function JoinPage() {
       <p className="mt-2 text-muted" lang={lang}>
         {t.vendor.startBody}
       </p>
-      <StorefrontForm categories={cats.data} lang={lang} t={t.vendor.form} />
+      <StorefrontForm categories={cats.data} initialCategory={initialCategory} lang={lang} t={t.vendor.form} />
     </Container>
   );
 }
