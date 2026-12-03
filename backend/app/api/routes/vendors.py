@@ -79,6 +79,7 @@ from app.models.vendor import VendorMember
 from app.schemas.common import GeoPoint, Page
 from app.schemas.vendor import (
     CONTACT_MISSING,
+    GenerateVariantsIn,
     InquiryCreate,
     InquiryOut,
     InquiryUpdate,
@@ -87,6 +88,8 @@ from app.schemas.vendor import (
     ProductModeration,
     ProductOut,
     ProductUpdate,
+    VariantOut,
+    VariantsIn,
     VendorCreate,
     VendorOut,
     VendorReview,
@@ -94,7 +97,7 @@ from app.schemas.vendor import (
     VendorUpdate,
     slugify,
 )
-from app.services import attributes
+from app.services import attributes, variants
 from app.services.geocode import (
     AddressNotFound,
     AddressQuery,
@@ -340,6 +343,22 @@ def render_products(
                 )
                 for img in p.images
                 if img.storage_path in urls
+            ],
+            variants=[
+                VariantOut(
+                    id=v.id,
+                    options=v.options or {},
+                    label=v.label,
+                    sku=v.sku,
+                    price_cents=v.price_cents,
+                    compare_at_cents=v.compare_at_cents,
+                    stock_qty=v.stock_qty,
+                    is_active=v.is_active,
+                    barcode=v.barcode if private else None,
+                    cost_cents=v.cost_cents if private else None,
+                )
+                for v in p.variants
+                if private or v.is_active
             ],
             review_note=p.review_note if private else None,
             is_featured=p.id in featured,
@@ -1110,6 +1129,40 @@ def update_product(
             # Hidden by the plan limit: show it again if there's room now; editing is allowed.
             with contextlib.suppress(HTTPException):
                 require_room(db, product.vendor_id, settings, product)
+    db.commit()
+    db.refresh(product)
+    return render_products([product], storage, private=True, db=db)[0]
+
+
+@products.put("/{product_id}/variants", response_model=ProductOut)
+def save_variants(
+    product_id: uuid.UUID,
+    payload: VariantsIn,
+    db: Session = Depends(get_db),
+    profile: Profile = Depends(get_current_profile),
+    storage: PhotoStorage | None = Depends(get_storage),
+) -> ProductOut:
+    """Replace the item's options with this list (existing ids are kept, the rest added; options
+    left out are deleted)."""
+    product = _get_editable_product(db, product_id, profile)
+    variants.replace(db, product, [v.model_dump() for v in payload.variants])
+    db.commit()
+    db.refresh(product)
+    return render_products([product], storage, private=True, db=db)[0]
+
+
+@products.post("/{product_id}/variants/generate", response_model=ProductOut)
+def generate_variants(
+    product_id: uuid.UUID,
+    payload: GenerateVariantsIn,
+    db: Session = Depends(get_db),
+    profile: Profile = Depends(get_current_profile),
+    storage: PhotoStorage | None = Depends(get_storage),
+) -> ProductOut:
+    """Add every combination of the given values (sizes × colours) that isn't there yet."""
+    product = _get_editable_product(db, product_id, profile)
+    defaults = {"price_cents": payload.price_cents, "stock_qty": payload.stock_qty}
+    variants.generate(db, product, payload.values, defaults)
     db.commit()
     db.refresh(product)
     return render_products([product], storage, private=True, db=db)[0]

@@ -21,6 +21,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -189,6 +190,50 @@ class ProductImage(TimestampMixin, Base):
     position: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
 
 
+class ProductVariant(TimestampMixin, Base):
+    """One option of a product (size M in red): its own SKU, price, cost and stock.
+
+    `options` holds the variation values keyed by the category's detail fields
+    ({"size": "m", "color": "Red"}); `label` is the readable form ("M / Red"). A variant without
+    a price uses the product's. Cost is private to the shop.
+    """
+
+    __tablename__ = "product_variants"
+    __table_args__ = (
+        CheckConstraint("price_cents IS NULL OR price_cents >= 0", name="price_non_negative"),
+        CheckConstraint(
+            "compare_at_cents IS NULL OR compare_at_cents >= 0", name="compare_at_non_negative"
+        ),
+        CheckConstraint("cost_cents IS NULL OR cost_cents >= 0", name="cost_non_negative"),
+        CheckConstraint("stock_qty IS NULL OR stock_qty >= 0", name="stock_non_negative"),
+        UniqueConstraint("product_id", "label", name="uq_product_variants_label"),
+        Index(
+            "uq_product_variants_vendor_sku",
+            "vendor_id",
+            "sku",
+            unique=True,
+            postgresql_where=text("sku IS NOT NULL"),
+        ),
+        Index("ix_product_variants_product_position", "product_id", "position"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    product_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("products.id", ondelete="CASCADE"))
+    vendor_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("vendors.id", ondelete="CASCADE"), index=True
+    )
+    options: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, server_default="{}")
+    label: Mapped[str] = mapped_column(String(120))
+    sku: Mapped[str | None] = mapped_column(String(64))
+    barcode: Mapped[str | None] = mapped_column(String(64))
+    price_cents: Mapped[int | None] = mapped_column(Integer)
+    compare_at_cents: Mapped[int | None] = mapped_column(Integer)
+    cost_cents: Mapped[int | None] = mapped_column(Integer)
+    stock_qty: Mapped[int | None] = mapped_column(Integer)  # null = not tracked
+    position: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
+
+
 class Product(TimestampMixin, Base):
     """Something a vendor offers: a product, an ad, a dish, a catering package or a service."""
 
@@ -264,6 +309,12 @@ class Product(TimestampMixin, Base):
     images: Mapped[list[ProductImage]] = relationship(
         lazy="selectin",
         order_by=ProductImage.position,
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+    variants: Mapped[list[ProductVariant]] = relationship(
+        lazy="selectin",
+        order_by=(ProductVariant.position, ProductVariant.created_at),
         cascade="all, delete-orphan",
         passive_deletes=True,
     )

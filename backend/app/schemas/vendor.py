@@ -327,6 +327,44 @@ class ProductImageOut(BaseModel):
     height: int
 
 
+class VariantIn(BaseModel):
+    id: uuid.UUID | None = None  # keep an existing option; omit for a new one
+    options: dict[str, Any] = Field(max_length=4)
+    sku: str | None = Field(default=None, max_length=64)
+    barcode: str | None = Field(default=None, max_length=64)
+    price_cents: int | None = Field(default=None, ge=0, le=MAX_PRICE_CENTS)
+    compare_at_cents: int | None = Field(default=None, ge=0, le=MAX_PRICE_CENTS)
+    cost_cents: int | None = Field(default=None, ge=0, le=MAX_PRICE_CENTS)
+    stock_qty: int | None = Field(default=None, ge=0, le=1_000_000)
+    is_active: bool = True
+
+
+class VariantsIn(BaseModel):
+    variants: list[VariantIn] = Field(max_length=100)
+
+
+class GenerateVariantsIn(BaseModel):
+    """Every combination of these values, e.g. {"size": ["s", "m"], "color": ["Red", "Blue"]}."""
+
+    values: dict[str, list[str]] = Field(max_length=3)
+    price_cents: int | None = Field(default=None, ge=0, le=MAX_PRICE_CENTS)
+    stock_qty: int | None = Field(default=None, ge=0, le=1_000_000)
+
+
+class VariantOut(BaseModel):
+    id: uuid.UUID
+    options: dict[str, Any]
+    label: str
+    sku: str | None
+    price_cents: int | None  # null = the item's price
+    compare_at_cents: int | None
+    stock_qty: int | None
+    is_active: bool
+    # Shop members only:
+    barcode: str | None = None
+    cost_cents: int | None = None
+
+
 class ProductOut(BaseModel):
     id: uuid.UUID
     kind: ProductKind
@@ -348,6 +386,8 @@ class ProductOut(BaseModel):
     category: CategoryOut | None
     vendor: VendorSummaryOut
     images: list[ProductImageOut] = Field(default_factory=list)
+    # Active options for shoppers; every option (with cost and barcode) for the shop.
+    variants: list[VariantOut] = Field(default_factory=list)
     review_note: str | None = None  # members and staff only
     is_featured: bool = False  # boosted right now
     plan_hidden: bool = False  # members only: hidden because the shop is over its plan limit
