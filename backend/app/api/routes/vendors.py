@@ -10,6 +10,7 @@ import contextlib
 import logging
 import uuid
 from collections.abc import Iterable, Sequence
+from dataclasses import asdict
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -80,6 +81,7 @@ from app.schemas.common import GeoPoint, Page
 from app.schemas.vendor import (
     CONTACT_MISSING,
     GenerateVariantsIn,
+    HubOverviewOut,
     InquiryCreate,
     InquiryOut,
     InquiryUpdate,
@@ -97,7 +99,7 @@ from app.schemas.vendor import (
     VendorUpdate,
     slugify,
 )
-from app.services import attributes, variants
+from app.services import attributes, hub, variants
 from app.services.geocode import (
     AddressNotFound,
     AddressQuery,
@@ -797,6 +799,24 @@ def upload_banner(
 
 
 # ---------------------------------------------------------------- products (vendor side)
+
+
+@vendors.get("/{vendor_id}/hub", response_model=HubOverviewOut)
+def vendor_hub(
+    vendor_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    profile: Profile = Depends(get_current_profile),
+) -> HubOverviewOut:
+    """Business Hub overview: catalogue, messages and storefront numbers with tips. Staff see
+    only the sections their permissions cover."""
+    vendor = _get_editable_vendor(db, vendor_id, profile)
+    member = next((m for m in vendor.members if m.profile_id == profile.id), None)
+    if _is_staff(profile) or member is None or member.role == VendorRole.OWNER:
+        allowed = set(VendorPermission)
+    else:
+        allowed = {p for p in VendorPermission if member.can(p)}
+    data = hub.overview(db, vendor, allowed)
+    return HubOverviewOut.model_validate(asdict(data))
 
 
 @vendors.get("/{vendor_id}/products", response_model=list[ProductOut])

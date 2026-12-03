@@ -547,3 +547,36 @@ export interface ListingQuality {
   score: number;
   parts: QualityPart[];
 }
+
+/** Business Hub overview. A section is null when the viewer's permissions don't cover it. */
+export interface HubOverview {
+  catalogue: {
+    live: number;
+    drafts: number;
+    hidden: number;
+    plan_hidden: number;
+    out_of_stock: number;
+    low_stock: number;
+    no_photo: number;
+    no_telugu: number;
+    no_price: number;
+  } | null;
+  messages: { new_inquiries: number; waiting_over_a_day: number; unread_chats: number } | null;
+  storefront_missing: string[] | null;
+  not_tracked: ("sales" | "rental_income" | "profit")[];
+  tips: { code: HubTipCode; count: number; product_id: string | null }[];
+}
+
+export type HubTipCode =
+  | "slow_replies"
+  | "new_inquiries"
+  | "unread_chats"
+  | "first_item"
+  | "out_of_stock"
+  | "no_photo"
+  | "drafts"
+  | "low_stock"
+  | "no_price"
+  | "no_telugu"
+  | "plan_hidden"
+  | "storefront";

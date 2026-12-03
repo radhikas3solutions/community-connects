@@ -465,3 +465,37 @@ class ProductDraftOut(BaseModel):
 
     product: ProductOut
     suggested_options: dict[str, list[str]]
+
+
+class HubCatalogueOut(BaseModel):
+    live: int
+    drafts: int
+    hidden: int
+    plan_hidden: int
+    out_of_stock: int
+    low_stock: int
+    no_photo: int
+    no_telugu: int
+    no_price: int
+
+
+class HubMessagesOut(BaseModel):
+    new_inquiries: int
+    waiting_over_a_day: int
+    unread_chats: int
+
+
+class HubTipOut(BaseModel):
+    code: str
+    count: int
+    product_id: uuid.UUID | None
+
+
+class HubOverviewOut(BaseModel):
+    """Business Hub overview. A section is null when the viewer isn't allowed to see it."""
+
+    catalogue: HubCatalogueOut | None
+    messages: HubMessagesOut | None
+    storefront_missing: list[str] | None
+    not_tracked: list[str]
+    tips: list[HubTipOut]

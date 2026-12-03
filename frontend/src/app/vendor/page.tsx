@@ -3,17 +3,19 @@ import Link from "next/link";
 import { ButtonLink } from "@/components/ui/Button";
 import { Container } from "@/components/ui/Container";
 import { getDictionary } from "@/i18n/server";
-import { getVendorInquiries, getVendorProducts, getVendorStats } from "@/lib/api";
+import { getVendorHub, getVendorInquiries, getVendorProducts, getVendorStats } from "@/lib/api";
 import { productPrice, productTitle, vendorName } from "@/lib/shop";
 import { VendorStatusBanner } from "../marketplace/VendorContact";
 import { loadMyVendor } from "./load";
+import { HubPanel } from "./HubPanel";
+import { ShopSwitcher } from "./ShopSwitcher";
 import { StatsPanel } from "./StatsPanel";
 import { VendorNav, VendorStatusPill } from "./VendorNav";
 
 export const metadata: Metadata = { title: "My shop" };
 
 export default async function VendorDashboardPage() {
-  const [{ lang, t }, { session, vendor }] = await Promise.all([getDictionary(), loadMyVendor("/vendor")]);
+  const [{ lang, t }, { session, vendor, vendors }] = await Promise.all([getDictionary(), loadMyVendor("/vendor")]);
   const v = t.vendor;
 
   if (!vendor) {
@@ -35,10 +37,11 @@ export default async function VendorDashboardPage() {
     );
   }
 
-  const [products, inquiries, stats] = await Promise.all([
+  const [products, inquiries, stats, hub] = await Promise.all([
     getVendorProducts(session.accessToken, vendor.id).catch(() => []),
     getVendorInquiries(session.accessToken, vendor.id).catch(() => []),
     getVendorStats(session.accessToken, vendor.id).catch(() => null),
+    getVendorHub(session.accessToken, vendor.id).catch(() => null),
   ]);
   const fresh = inquiries.filter((i) => i.status === "new").slice(0, 5);
   const live = products.filter((p) => p.status === "active").length;
@@ -49,7 +52,12 @@ export default async function VendorDashboardPage() {
         <h1 className="text-3xl font-bold" lang={lang}>
           {vendorName(vendor, lang)}
         </h1>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <ShopSwitcher
+            shops={vendors.map((s) => ({ id: s.id, name: vendorName(s, lang) }))}
+            current={vendor.id}
+            label={v.hub.shop}
+          />
           <VendorStatusPill vendor={vendor} t={v} />
           <ButtonLink href={`/marketplace/${vendor.slug}`} variant="secondary" size="sm">
             👀 {v.view}
@@ -61,12 +69,16 @@ export default async function VendorDashboardPage() {
         <VendorStatusBanner vendor={vendor} t={t.shop} />
       </div>
 
+      {hub && <HubPanel hub={hub} lang={lang} t={v.hub} />}
+
       <ul className="mb-8 grid gap-3 sm:grid-cols-3">
-        <li className="rounded-[var(--radius-card)] border border-line bg-surface p-4">
-          <p className="text-sm text-muted">{v.items}</p>
-          <p className="text-3xl font-bold">{live}</p>
-          <p className="text-xs text-muted">{v.itemCount(products.length)}</p>
-        </li>
+        {!hub?.catalogue && (
+          <li className="rounded-[var(--radius-card)] border border-line bg-surface p-4">
+            <p className="text-sm text-muted">{v.items}</p>
+            <p className="text-3xl font-bold">{live}</p>
+            <p className="text-xs text-muted">{v.itemCount(products.length)}</p>
+          </li>
+        )}
         <li className="rounded-[var(--radius-card)] border border-line bg-surface p-4">
           <p className="text-sm text-muted">{v.inquiries}</p>
           <p className="text-3xl font-bold">{vendor.new_inquiries ?? 0}</p>

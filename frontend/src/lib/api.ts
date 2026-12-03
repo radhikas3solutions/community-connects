@@ -3,6 +3,7 @@ import "server-only";
 import { SERVER_API_URL } from "@/lib/env";
 import type {
   AdminProfile,
+  HubOverview,
   ChatDetail,
   ChatSummary,
   ListingQuality,
@@ -176,6 +177,8 @@ export const getVendorProducts = (token: string, vendorId: string) =>
   apiFetch<Product[]>(`/api/v1/vendors/${vendorId}/products`, { token });
 export const getVendorInquiries = (token: string, vendorId: string) =>
   apiFetch<Inquiry[]>(`/api/v1/vendors/${vendorId}/inquiries`, { token });
+export const getVendorHub = (token: string, vendorId: string) =>
+  apiFetch<HubOverview>(`/api/v1/vendors/${vendorId}/hub`, { token });
 export const getMyInquiries = (token: string) => apiFetch<Inquiry[]>("/api/v1/inquiries/mine", { token });
 export const getVendorReviewQueue = (token: string) =>
   apiFetch<Vendor[]>("/api/v1/vendors/review-queue", { token });

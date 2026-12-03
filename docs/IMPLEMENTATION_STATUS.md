@@ -11,7 +11,8 @@
 | 2026-12-03 | **Phase 1b**: listing quality score (`GET /listings/{id}/quality`, edit-page panel) | Done, not merged |
 | 2026-12-03 | **Phase 1c**: product variants (migration 0018): options by category fields, SKU unique per shop, price/cost/stock per option, generate combinations, editor on the shop item page, options on the public item page; product detail fields in the item form | Done, not merged |
 | 2026-12-03 | **Phase 1d**: AI Listing Studio for shops (`POST /ai/draft-product`, no migration): photos + note → draft shop item with EN/TE text, details and photos; prices only when the owner states them; suggested sizes/colours prefilled in the options editor for review; PRODUCTS permission, rate limit `draft_product` | Done, not merged |
-| — | Phase 1e–1g: Business Hub dashboard, storefront upgrades, unified catalogue | Not started |
+| 2026-12-03 | **Phase 1e**: Business Hub overview (`GET /vendors/{id}/hub`, no migration): real catalogue/message/storefront counts, rule-based tips in priority order linking to the record, sales/rental income/profit shown as "not tracked yet", sections limited by staff permissions; shop switcher (cookie preference, API still checks membership); `/hub` → `/vendor` | Done, not merged |
+| — | Phase 1f–1g: storefront upgrades, unified catalogue | Not started |
 | — | Phases 2–7 | Not started |
 
 ## Sprint 0 + 1: changed files
