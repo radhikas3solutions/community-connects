@@ -9,7 +9,7 @@ import { getCategories, searchDirectory } from "@/lib/api";
 
 export const metadata: Metadata = {
   title: "Local directory",
-  description: "Doctors, helpers, plumbers, tailors, restaurants and more in Northern Virginia.",
+  description: "Doctors, helpers, plumbers, tailors, restaurants and more near you.",
 };
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
