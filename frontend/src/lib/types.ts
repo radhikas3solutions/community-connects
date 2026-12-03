@@ -15,6 +15,18 @@ export interface ListingImage {
   height: number;
 }
 
+export type AttributeValue = string | number | boolean;
+
+export interface CategoryAttribute {
+  key: string;
+  kind: "text" | "number" | "select" | "boolean";
+  label_en: string;
+  label_te: string;
+  options: { value: string; label_en: string; label_te: string }[];
+  unit: string | null;
+  required: boolean;
+}
+
 export interface Category {
   id: number;
   slug: string;
@@ -24,6 +36,8 @@ export interface Category {
   icon: string | null;
   parent_id: number | null;
   is_community_specific: boolean;
+  /** The category's own detail fields (only from GET /categories); see fieldsFor(). */
+  attributes?: CategoryAttribute[];
 }
 
 export interface Profile {
@@ -63,6 +77,7 @@ export interface Listing {
   price_cents: number | null;
   currency: string;
   is_negotiable: boolean;
+  attributes: Record<string, AttributeValue>;
   city: string | null;
   zip_code: string | null;
   country: string | null;
@@ -185,6 +200,12 @@ export interface Vendor extends VendorSummary {
   offers_delivery: boolean;
   offers_shipping: boolean;
   policies: string | null;
+  /** {"mon": [["09:00", "18:00"]], ...}; days left out are closed; null = hours not set. */
+  hours: Partial<Record<Weekday, [string, string][]>> | null;
+  hours_note: string | null;
+  follower_count: number;
+  /** Signed-in viewers only. */
+  following: boolean | null;
   business_id: string | null;
   banner_url: string | null;
   product_count: number;
@@ -199,6 +220,19 @@ export interface Vendor extends VendorSummary {
   inbox_enabled: boolean;
   inbox_unread: number | null;
   created_at: string;
+}
+
+export interface ProductVariant {
+  id: string;
+  options: Record<string, AttributeValue>;
+  label: string;
+  sku: string | null;
+  price_cents: number | null;
+  compare_at_cents: number | null;
+  stock_qty: number | null;
+  is_active: boolean;
+  barcode?: string | null;
+  cost_cents?: number | null;
 }
 
 export interface Product {
@@ -228,6 +262,8 @@ export interface Product {
   plan_hidden: boolean;
   created_at: string;
   updated_at: string;
+  attributes: Record<string, AttributeValue>;
+  variants: ProductVariant[];
 }
 
 export interface Inquiry {
@@ -502,3 +538,54 @@ export interface Team {
   all_permissions: VendorPermission[];
   invite_link?: string;
 }
+
+// ---------------------------------------------------------------- listing quality
+
+export interface QualityPart {
+  key: "title" | "description" | "photos" | "details" | "price" | "findability" | "pickup" | "policy";
+  points: number;
+  max: number;
+  tips: string[];
+  missing: string[];
+}
+
+export interface ListingQuality {
+  score: number;
+  parts: QualityPart[];
+}
+
+/** Business Hub overview. A section is null when the viewer's permissions don't cover it. */
+export interface HubOverview {
+  catalogue: {
+    live: number;
+    drafts: number;
+    hidden: number;
+    plan_hidden: number;
+    out_of_stock: number;
+    low_stock: number;
+    no_photo: number;
+    no_telugu: number;
+    no_price: number;
+  } | null;
+  messages: { new_inquiries: number; waiting_over_a_day: number; unread_chats: number } | null;
+  storefront_missing: string[] | null;
+  not_tracked: ("sales" | "rental_income" | "profit")[];
+  tips: { code: HubTipCode; count: number; product_id: string | null }[];
+}
+
+export type HubTipCode =
+  | "slow_replies"
+  | "new_inquiries"
+  | "unread_chats"
+  | "first_item"
+  | "out_of_stock"
+  | "no_photo"
+  | "drafts"
+  | "low_stock"
+  | "no_price"
+  | "no_telugu"
+  | "plan_hidden"
+  | "storefront";
+
+export const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
+export type Weekday = (typeof WEEKDAYS)[number];

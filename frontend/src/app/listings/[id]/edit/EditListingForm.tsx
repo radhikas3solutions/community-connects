@@ -16,8 +16,9 @@ import {
   type GeoPoint,
   type Place,
 } from "@/lib/geo";
-import { withSubcategories } from "@/lib/categories";
-import type { Category, ItemCondition, Language, Listing, ListingImage, ListingType } from "@/lib/types";
+import { AttributeFields } from "@/components/AttributeFields";
+import { fieldsFor, withSubcategories } from "@/lib/categories";
+import type { AttributeValue, Category, ItemCondition, Language, Listing, ListingImage, ListingType } from "@/lib/types";
 
 type Props = {
   listing: Listing;
@@ -76,6 +77,8 @@ export function EditListingForm({ listing, categories, lang, t, conditions, type
   const [locating, setLocating] = useState(false);
   const [negotiable, setNegotiable] = useState(listing.is_negotiable);
   const [images, setImages] = useState<ListingImage[]>(listing.images);
+  const [attrs, setAttrs] = useState<Record<string, AttributeValue>>(listing.attributes ?? {});
+  const fields = fieldsFor(categories, f.category_id ? Number(f.category_id) : null);
   const [busy, setBusy] = useState<null | "save" | "publish" | "sold" | "delete">(null);
   const [message, setMessage] = useState<{ kind: "error" | "ok"; text: string } | null>(null);
 
@@ -101,6 +104,8 @@ export function EditListingForm({ listing, categories, lang, t, conditions, type
       country: country || null,
       location,
       ...(isPriced ? { currency } : {}),
+      // Only the chosen category's fields; the API drops anything else.
+      attributes: Object.fromEntries(fields.filter((a) => a.key in attrs).map((a) => [a.key, attrs[a.key]])),
     };
   }
 
@@ -274,6 +279,18 @@ export function EditListingForm({ listing, categories, lang, t, conditions, type
             ))}
           </select>
         </Field>
+
+        <AttributeFields
+          fields={fields}
+          values={attrs}
+          onChange={setAttrs}
+          lang={lang}
+          inputClass={input}
+          heading={t.details}
+          yes={t.yes}
+          no={t.no}
+          choose={t.choose}
+        />
 
         {isPriced ? (
           <div>

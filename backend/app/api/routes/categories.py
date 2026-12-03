@@ -2,12 +2,12 @@ from collections.abc import Sequence
 
 from fastapi import APIRouter, Depends, Response
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.db.session import get_db
 from app.models import Category
 from app.models.enums import CategoryKind
-from app.schemas.category import CategoryOut
+from app.schemas.category import CategoryDetailOut
 
 router = APIRouter(prefix="/categories", tags=["categories"])
 
@@ -21,13 +21,17 @@ def category_labels(categories: Sequence[Category]) -> dict[int, str]:
     }
 
 
-@router.get("", response_model=list[CategoryOut])
+@router.get("", response_model=list[CategoryDetailOut])
 def list_categories(
     response: Response,
     kind: CategoryKind | None = None,
     db: Session = Depends(get_db),
 ) -> list[Category]:
-    stmt = select(Category).where(Category.is_active.is_(True))
+    stmt = (
+        select(Category)
+        .where(Category.is_active.is_(True))
+        .options(selectinload(Category.attributes))
+    )
     if kind:
         stmt = stmt.where(Category.kind == kind)
     stmt = stmt.order_by(Category.kind, Category.sort_order, Category.name_en)

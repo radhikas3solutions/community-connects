@@ -5,6 +5,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
 from geoalchemy2 import Geography, Geometry
 from geoalchemy2.elements import WKTElement
+from pydantic import BaseModel
 from sqlalchemy import ColumnElement, Select, cast, func, literal_column, or_, select
 from sqlalchemy.orm import Session, aliased
 
@@ -23,6 +24,7 @@ from app.models import Category, Listing, ListingImage, Profile
 from app.models.enums import ListingStatus, ListingType, UserRole
 from app.schemas.common import POSTCODE_PATTERN, GeoPoint, Page
 from app.schemas.listing import PRICED, ListingCreate, ListingImageOut, ListingOut, ListingUpdate
+from app.services import attributes, quality
 from app.services.geocode import Geocoder
 from app.services.near_me import locate_listing
 from app.services.storage import PhotoStorage
@@ -256,6 +258,37 @@ def get_listing(
     return fetch_listing_out(db, listing_id, storage)
 
 
+class QualityPartOut(BaseModel):
+    key: str
+    points: int
+    max: int
+    tips: list[str]
+    missing: list[str]
+
+
+class QualityOut(BaseModel):
+    score: int
+    parts: list[QualityPartOut]
+
+
+@router.get("/{listing_id}/quality", response_model=QualityOut)
+def listing_quality(
+    listing_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    profile: Profile = Depends(get_current_profile),
+) -> QualityOut:
+    """How complete the listing is (0-100) and what to add. For its owner (and staff) only."""
+    listing = _get_owned(db, listing_id, profile)
+    q = quality.score_listing(db, listing)
+    return QualityOut(
+        score=q.score,
+        parts=[
+            QualityPartOut(key=p.key, points=p.points, max=p.max, tips=p.tips, missing=p.missing)
+            for p in q.parts
+        ],
+    )
+
+
 @router.post("", response_model=ListingOut, status_code=status.HTTP_201_CREATED)
 def create_listing(
     payload: ListingCreate,
@@ -266,6 +299,7 @@ def create_listing(
 ) -> ListingOut:
     _validate_category(db, payload.category_id)
     data = payload.model_dump(exclude={"location"})
+    data["attributes"] = attributes.clean_for(db, payload.category_id, payload.attributes)
     listing = Listing(**data, owner_id=profile.id)
     if payload.location:
         listing.location = _point(payload.location)
@@ -295,6 +329,10 @@ def update_listing(
         _validate_category(db, changes["category_id"])
     for key, value in changes.items():
         setattr(listing, key, value)
+    if "attributes" in changes or "category_id" in changes:
+        # Re-check against the (possibly new) category: fields that don't fit are dropped.
+        raw = changes.get("attributes", listing.attributes)
+        listing.attributes = attributes.clean_for(db, listing.category_id, raw)
     if "location" in payload.model_fields_set:
         listing.location = _point(payload.location) if payload.location else None
     elif {"city", "zip_code", "country"} & changes.keys():

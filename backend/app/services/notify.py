@@ -49,6 +49,10 @@ def notify(
         if existing is not None:
             existing.title = title[:200]
             existing.body = body
+            if link is not None:  # point at the latest thing the title now describes
+                existing.link = link
+            if data is not None:
+                existing.data = data
             existing.count += 1
             existing.updated_at = datetime.now(UTC)
             return None

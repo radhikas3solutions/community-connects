@@ -22,6 +22,13 @@ class CategoryKind(StrEnum):
     SHOP = "shop"  # vendor storefronts: clothing, jewelry, decor, food, caterers
 
 
+class AttributeKind(StrEnum):
+    TEXT = "text"
+    NUMBER = "number"
+    SELECT = "select"
+    BOOLEAN = "boolean"
+
+
 class ListingType(StrEnum):
     SELL = "sell"
     BUY = "buy"  # "wanted" posts

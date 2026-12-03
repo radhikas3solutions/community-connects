@@ -3,8 +3,10 @@ import "server-only";
 import { SERVER_API_URL } from "@/lib/env";
 import type {
   AdminProfile,
+  HubOverview,
   ChatDetail,
   ChatSummary,
+  ListingQuality,
   NotificationList,
   Team,
   Boost,
@@ -175,6 +177,8 @@ export const getVendorProducts = (token: string, vendorId: string) =>
   apiFetch<Product[]>(`/api/v1/vendors/${vendorId}/products`, { token });
 export const getVendorInquiries = (token: string, vendorId: string) =>
   apiFetch<Inquiry[]>(`/api/v1/vendors/${vendorId}/inquiries`, { token });
+export const getVendorHub = (token: string, vendorId: string) =>
+  apiFetch<HubOverview>(`/api/v1/vendors/${vendorId}/hub`, { token });
 export const getMyInquiries = (token: string) => apiFetch<Inquiry[]>("/api/v1/inquiries/mine", { token });
 export const getVendorReviewQueue = (token: string) =>
   apiFetch<Vendor[]>("/api/v1/vendors/review-queue", { token });
@@ -226,3 +230,12 @@ export async function getUnreadCounts(token: string): Promise<{ chats: number; n
 }
 
 export const getTeam = (token: string, vendorId: string) => apiFetch<Team>(`/api/v1/vendors/${vendorId}/team`, { token });
+
+/** How complete a listing is, for its owner; null if it can't be read (never breaks the page). */
+export async function getListingQuality(token: string, id: string): Promise<ListingQuality | null> {
+  try {
+    return await apiFetch<ListingQuality>(`/api/v1/listings/${id}/quality`, { token });
+  } catch {
+    return null;
+  }
+}

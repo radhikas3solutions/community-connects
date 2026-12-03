@@ -2,12 +2,14 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Fragment } from "react";
 import { ButtonLink } from "@/components/ui/Button";
 import { Container } from "@/components/ui/Container";
 import { MessageBox } from "@/components/MessageBox";
 import { ShareListing } from "@/components/ShareListing";
 import { getDictionary, getLang } from "@/i18n/server";
-import { getListing } from "@/lib/api";
+import { getCategories, getListing } from "@/lib/api";
+import { fieldLabel, fieldsFor, formatAttribute } from "@/lib/categories";
 import { formatPrice, listingTypeLabel, localized } from "@/lib/format";
 import { listingCoverUrl, listingShareText, listingShareUrl, shareLabels } from "@/lib/share";
 import { getSession } from "@/lib/supabase/server";
@@ -64,6 +66,8 @@ export default async function ListingPage({ params }: { params: Params }) {
   if (!listing) notFound();
 
   const isOwner = session?.userId === listing.owner.id;
+  const cats = await getCategories("marketplace");
+  const details = fieldsFor(cats.data, listing.category?.id).filter((a) => listing.attributes?.[a.key] !== undefined);
   const title = localized(listing.title_en, listing.title_te, lang);
   const description = localized(listing.description_en, listing.description_te, lang);
   const [cover, ...rest] = listing.images;
@@ -162,6 +166,12 @@ export default async function ListingPage({ params }: { params: Params }) {
                 </dd>
               </>
             )}
+            {details.map((a) => (
+              <Fragment key={a.key}>
+                <dt className="text-muted">{fieldLabel(a, lang)}</dt>
+                <dd>{formatAttribute(a, listing.attributes[a.key] ?? "", lang)}</dd>
+              </Fragment>
+            ))}
             {(listing.city || listing.zip_code) && (
               <>
                 <dt aria-label="Location">📍</dt>

@@ -47,6 +47,9 @@ export default async function NotificationsPage() {
                 {item.count > 1 && item.kind === "chat_message" && (
                   <span className="text-xs text-muted">{n.times(item.count)}</span>
                 )}
+                {item.count > 1 && item.kind === "shop_new_item" && (
+                  <span className="text-xs text-muted">{n.newItems(item.count)}</span>
+                )}
               </>
             );
             return (

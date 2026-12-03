@@ -40,6 +40,8 @@ DRAFT = {
     "price_high_usd": 35,
     "suggested_price_usd": 28,
     "confidence": 0.82,
+    "attributes": [{"key": "material", "value": "brass"}],
+    "options": [],
 }
 
 
@@ -77,7 +79,14 @@ def _request(**kw: Any) -> DraftRequest:
         listing_type=kw.get("listing_type", ListingType.SELL),
         categories=[CategoryChoice("pooja-items", "Pooja & Religious Items")],
         seller_note=kw.get("note"),
+        for_shop=kw.get("for_shop", False),
     )
+
+
+def test_shop_items_are_labelled_in_the_prompt() -> None:
+    text = build_user_content(_request(for_shop=True))[-1]["text"]
+    assert text.startswith('Listing type: "shop item"')
+    assert build_user_content(_request())[-1]["text"].startswith('Listing type: "sell"')
 
 
 def test_request_shape() -> None:
