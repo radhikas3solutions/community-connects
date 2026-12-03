@@ -6,7 +6,11 @@
 | 2026-12-02 | Before Phase 0, shipped to production on `main`: Etsy-style restyle, search bar + Donate/Rent/Sell/Buy homepage, `rent` listing type (0013), Event Decor categories (0012), Instagram-only shops, Ask Mitra cross-category fallback, restaurants only when asked, near-you ZIP fallback, newest-15 homepage, Clothing & Sarees subcategories (0014) | Live |
 | 2026-12-02 | **Sprint 0** on branch `sprint-0-1-messaging`: migration 0015 (RLS on every table) + `tests/test_rls.py`; production deploy job in the `production` GitHub environment; `fly.staging.toml` + "Deploy API (staging)" workflow; `docs/STAGING_SETUP.md` | Done in code; owner steps pending (staging Supabase, Fly staging app, Vercel preview env, environment reviewers) |
 | 2026-12-02 | **Sprint 1** on the same branch: chats with posters and shops, notifications (merged, one email per burst), shop team permissions + invitations, reserved listings (migration 0016); `/messages`, `/notifications`, `/vendor/team`, message boxes, header badges; EN + TE | Done; 221 backend tests, 40 browser tests, lint and types pass. Not merged, not deployed |
-| — | Phases 1–7 | Not started |
+| 2026-12-03 | Sprint 0 + 1 merged (PR #8) and deployed; signed-in messaging verified by the owner on askmitra.ai | Live |
+| 2026-12-03 | **Phase 1a** (branch `phase-1-business-hub`): category details: `category_attributes` (migration 0017, 48 fields EN/TE), cleaned values on listings and products, AI fills visible details, edit form + listing page | Done, not merged |
+| 2026-12-03 | **Phase 1b**: listing quality score (`GET /listings/{id}/quality`, edit-page panel) | Done, not merged |
+| — | Phase 1c–1g: variants, AI Listing Studio for shops, Business Hub dashboard, storefront upgrades, unified catalogue | Not started |
+| — | Phases 2–7 | Not started |
 
 ## Sprint 0 + 1: changed files
 
