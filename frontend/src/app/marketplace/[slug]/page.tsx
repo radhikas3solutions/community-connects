@@ -101,8 +101,9 @@ export default async function StorefrontPage({ params }: { params: Params }) {
               {v.category?.icon ?? "🏪"}
             </span>
           )}
-          <div className="min-w-0 flex-1">
-            <h1 className="text-3xl font-bold" lang={lang === "te" && v.name_te ? "te" : undefined}>
+          {/* At least 12rem wide, so on phones the Follow / Manage button wraps below the name. */}
+          <div className="min-w-[12rem] flex-1">
+            <h1 className="text-3xl font-bold break-words" lang={lang === "te" && v.name_te ? "te" : undefined}>
               {name}
             </h1>
             {v.tagline && <p className="mt-1 text-lg">{v.tagline}</p>}
