@@ -5,6 +5,7 @@ import type {
   AdminProfile,
   ChatDetail,
   ChatSummary,
+  ListingQuality,
   NotificationList,
   Team,
   Boost,
@@ -226,3 +227,12 @@ export async function getUnreadCounts(token: string): Promise<{ chats: number; n
 }
 
 export const getTeam = (token: string, vendorId: string) => apiFetch<Team>(`/api/v1/vendors/${vendorId}/team`, { token });
+
+/** How complete a listing is, for its owner; null if it can't be read (never breaks the page). */
+export async function getListingQuality(token: string, id: string): Promise<ListingQuality | null> {
+  try {
+    return await apiFetch<ListingQuality>(`/api/v1/listings/${id}/quality`, { token });
+  } catch {
+    return null;
+  }
+}

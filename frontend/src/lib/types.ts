@@ -518,3 +518,18 @@ export interface Team {
   all_permissions: VendorPermission[];
   invite_link?: string;
 }
+
+// ---------------------------------------------------------------- listing quality
+
+export interface QualityPart {
+  key: "title" | "description" | "photos" | "details" | "price" | "findability" | "pickup" | "policy";
+  points: number;
+  max: number;
+  tips: string[];
+  missing: string[];
+}
+
+export interface ListingQuality {
+  score: number;
+  parts: QualityPart[];
+}
