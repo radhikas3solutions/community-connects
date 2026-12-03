@@ -4,7 +4,7 @@ export type Language = "en" | "te";
 export type UserRole = "user" | "business" | "moderator" | "admin";
 export type CategoryKind = "marketplace" | "business" | "community" | "shop";
 export type ListingType = "sell" | "buy" | "free" | "rent";
-export type ListingStatus = "draft" | "pending_review" | "active" | "sold" | "removed";
+export type ListingStatus = "draft" | "pending_review" | "active" | "reserved" | "sold" | "removed";
 export type ItemCondition = "new" | "like_new" | "good" | "fair" | "for_parts";
 
 export interface ListingImage {
@@ -416,4 +416,89 @@ export interface MapPins {
   listings: ListingPin[];
   vendors: VendorPin[];
   truncated: boolean;
+}
+
+// ---------------------------------------------------------------- chats & notifications
+
+export type ChatSide = "member" | "owner" | "shop";
+
+export interface ChatSummary {
+  id: string;
+  subject: "listing" | "shop";
+  side: ChatSide;
+  title: string;
+  about: string | null;
+  with_name: string;
+  listing_id: string | null;
+  listing_status: ListingStatus | null;
+  vendor_id: string | null;
+  vendor_slug: string | null;
+  last_message_at: string | null;
+  last_message_preview: string | null;
+  unread: boolean;
+}
+
+export interface ChatMessage {
+  id: string;
+  body: string;
+  mine: boolean;
+  sender_name: string | null;
+  created_at: string;
+}
+
+export interface ChatDetail extends ChatSummary {
+  messages: ChatMessage[];
+}
+
+export interface AppNotification {
+  id: string;
+  kind: string;
+  title: string;
+  body: string | null;
+  link: string | null;
+  count: number;
+  read: boolean;
+  updated_at: string;
+}
+
+export interface NotificationList {
+  unread: number;
+  items: AppNotification[];
+}
+
+// ---------------------------------------------------------------- shop team
+
+export type VendorPermission =
+  | "products"
+  | "inventory"
+  | "orders"
+  | "rentals"
+  | "inquiries"
+  | "marketing"
+  | "finance"
+  | "admin";
+
+export interface TeamMember {
+  id: string;
+  profile_id: string;
+  name: string | null;
+  email: string | null;
+  role: "owner" | "staff";
+  permissions: VendorPermission[];
+  is_you: boolean;
+}
+
+export interface TeamInvitation {
+  id: string;
+  email: string;
+  permissions: VendorPermission[];
+  expires_at: string;
+}
+
+export interface Team {
+  members: TeamMember[];
+  invitations: TeamInvitation[];
+  staff_allowed: boolean;
+  all_permissions: VendorPermission[];
+  invite_link?: string;
 }

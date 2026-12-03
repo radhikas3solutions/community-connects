@@ -74,7 +74,12 @@ class ListingUpdate(ListingBase):
 
     @model_validator(mode="after")
     def _check_status(self) -> "ListingUpdate":
-        allowed = {ListingStatus.DRAFT, ListingStatus.ACTIVE, ListingStatus.SOLD}
+        allowed = {
+            ListingStatus.DRAFT,
+            ListingStatus.ACTIVE,
+            ListingStatus.RESERVED,
+            ListingStatus.SOLD,
+        }
         if self.status is not None and self.status not in allowed:
             raise ValueError(f"status must be one of {sorted(s.value for s in allowed)}")
         return self

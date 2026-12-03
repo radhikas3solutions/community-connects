@@ -158,10 +158,25 @@ def test_only_owner_connects(client: TestClient) -> None:
                 vendor_id=uuid.UUID(shop["id"]),
                 profile_id=uuid.UUID(helper_id),
                 role=VendorRole.STAFF,
+                permissions=["inquiries"],
             )
         )
         db.commit()
     assert client.get(f"{V}/{shop['id']}/inbox/status", headers=helper).json()["is_owner"] is False
+    # Staff without the "inquiries" permission can't open the inbox at all.
+    other = _user(client)
+    other_id = client.get("/api/v1/me", headers=other).json()["id"]
+    with get_sessionmaker()() as db:
+        db.add(
+            VendorMember(
+                vendor_id=uuid.UUID(shop["id"]),
+                profile_id=uuid.UUID(other_id),
+                role=VendorRole.STAFF,
+                permissions=["products"],
+            )
+        )
+        db.commit()
+    assert client.get(f"{V}/{shop['id']}/inbox/status", headers=other).status_code == 403
     r = client.post(
         f"{V}/{shop['id']}/inbox/whatsapp/connect", json={"consent": True}, headers=helper
     )

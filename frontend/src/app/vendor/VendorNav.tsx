@@ -2,19 +2,22 @@ import Link from "next/link";
 import type { Dictionary } from "@/i18n/dictionaries";
 import type { Vendor } from "@/lib/types";
 
-type Section = "overview" | "products" | "inquiries" | "social" | "storefront" | "plan";
+type Section = "overview" | "products" | "inquiries" | "social" | "storefront" | "team" | "plan";
 
 export function VendorNav({
   vendor,
   t,
   current,
   planLabel,
+  teamLabel,
 }: {
   vendor: Vendor;
   t: Dictionary["vendor"];
   current: Section;
   /** "💳 Plan · Pro"; pass the plans dictionary's label. */
   planLabel?: string;
+  /** The team dictionary's nav label; the Team tab shows when it's given. */
+  teamLabel?: string;
 }) {
   const links: [Section, string, string][] = [
     ["overview", "/vendor", `🏪 ${t.title}`],
@@ -34,6 +37,7 @@ export function VendorNav({
         ] as [Section, string, string][])
       : []),
     ["storefront", "/vendor/storefront", `⚙️ ${t.details}`],
+    ...(teamLabel ? ([["team", "/vendor/team", `👥 ${teamLabel}`]] as [Section, string, string][]) : []),
     ...(planLabel ? ([["plan", "/vendor/plan", `💳 ${planLabel}`]] as [Section, string, string][]) : []),
   ];
   return (

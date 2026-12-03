@@ -56,7 +56,7 @@ export default async function VendorDashboardPage() {
           </ButtonLink>
         </div>
       </div>
-      <VendorNav vendor={vendor} t={v} current="overview" planLabel={`${t.plans.nav} · ${t.plans.names[vendor.plan]}`} />
+      <VendorNav vendor={vendor} t={v} current="overview" planLabel={`${t.plans.nav} · ${t.plans.names[vendor.plan]}`} teamLabel={t.team.nav} />
       <div className="mb-6">
         <VendorStatusBanner vendor={vendor} t={t.shop} />
       </div>

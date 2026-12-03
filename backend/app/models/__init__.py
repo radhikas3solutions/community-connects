@@ -2,18 +2,29 @@ from app.models.ai_usage import AIUsage
 from app.models.billing import Boost, ProductView, StripeEvent, VendorSubscription, VendorView
 from app.models.business import Business, MenuItem
 from app.models.category import Category
+from app.models.chat import Chat, ChatMessage
 from app.models.inbox import ChannelAccount, Contact, Conversation, Message, MessageTemplate
 from app.models.integrations import ConsentEvent, Job, WebhookEvent
 from app.models.listing import Listing
 from app.models.listing_image import ListingImage
+from app.models.notification import Notification
 from app.models.profile import Profile
-from app.models.vendor import Inquiry, Product, ProductImage, Vendor, VendorMember
+from app.models.vendor import (
+    Inquiry,
+    Product,
+    ProductImage,
+    Vendor,
+    VendorInvitation,
+    VendorMember,
+)
 
 __all__ = [
     "AIUsage",
     "Boost",
     "Business",
     "Category",
+    "Chat",
+    "ChatMessage",
     "ChannelAccount",
     "ConsentEvent",
     "Contact",
@@ -25,12 +36,14 @@ __all__ = [
     "MenuItem",
     "Message",
     "MessageTemplate",
+    "Notification",
     "Product",
     "ProductImage",
     "ProductView",
     "Profile",
     "StripeEvent",
     "Vendor",
+    "VendorInvitation",
     "VendorMember",
     "VendorSubscription",
     "VendorView",

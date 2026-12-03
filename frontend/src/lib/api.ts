@@ -3,6 +3,10 @@ import "server-only";
 import { SERVER_API_URL } from "@/lib/env";
 import type {
   AdminProfile,
+  ChatDetail,
+  ChatSummary,
+  NotificationList,
+  Team,
   Boost,
   Business,
   Category,
@@ -196,3 +200,29 @@ export async function getVendorStats(token: string, vendorId: string, days = 30)
     throw err;
   }
 }
+
+// ---------------------------------------------------------------- chats & notifications
+
+export const getMyChats = (token: string) => apiFetch<ChatSummary[]>("/api/v1/chats", { token });
+
+export async function getChat(token: string, id: string): Promise<ChatDetail | null> {
+  try {
+    return await apiFetch<ChatDetail>(`/api/v1/chats/${id}`, { token });
+  } catch (err) {
+    if (err instanceof ApiError && (err.status === 404 || err.status === 422)) return null;
+    throw err;
+  }
+}
+
+export const getNotifications = (token: string) => apiFetch<NotificationList>("/api/v1/notifications", { token });
+
+/** Unread counts for the header; zeros if the API can't be reached (never breaks a page). */
+export async function getUnreadCounts(token: string): Promise<{ chats: number; notifications: number }> {
+  const [chats, notes] = await Promise.all([
+    safe(apiFetch<{ chats: number }>("/api/v1/chats/unread", { token }), { chats: 0 }),
+    safe(getNotifications(token), { unread: 0, items: [] }),
+  ]);
+  return { chats: chats.data.chats, notifications: notes.data.unread };
+}
+
+export const getTeam = (token: string, vendorId: string) => apiFetch<Team>(`/api/v1/vendors/${vendorId}/team`, { token });

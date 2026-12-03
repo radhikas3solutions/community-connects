@@ -21,7 +21,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
 )
-from sqlalchemy.dialects.postgresql import TSVECTOR, UUID
+from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, TimestampMixin
@@ -32,6 +32,7 @@ from app.models.enums import (
     ProductKind,
     ProductStatus,
     SaleMode,
+    VendorPermission,
     VendorRole,
     VendorStatus,
     str_enum,
@@ -140,6 +141,34 @@ class VendorMember(TimestampMixin, Base):
         default=VendorRole.OWNER,
         server_default=VendorRole.OWNER.value,
     )
+    # Staff only (owners can do everything): VendorPermission values.
+    permissions: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")
+
+    def can(self, permission: VendorPermission) -> bool:
+        return self.role == VendorRole.OWNER or permission.value in (self.permissions or [])
+
+
+class VendorInvitation(TimestampMixin, Base):
+    """An emailed invitation to join a shop's team. Only a hash of the token is stored."""
+
+    __tablename__ = "vendor_invitations"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    vendor_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("vendors.id", ondelete="CASCADE"), index=True
+    )
+    email: Mapped[str] = mapped_column(String(320))
+    permissions: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    invited_by: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("profiles.id", ondelete="SET NULL")
+    )
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    accepted_by: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("profiles.id", ondelete="SET NULL")
+    )
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class ProductImage(TimestampMixin, Base):

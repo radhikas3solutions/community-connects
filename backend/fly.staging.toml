@@ -1,0 +1,42 @@
+# Fly.io config for the STAGING API: same image as production, separate app, database and keys.
+# Create once: fly apps create askmitra-api-staging, then set its secrets (docs/STAGING_SETUP.md).
+# Deploy: GitHub Actions "Deploy API (staging)", or  fly deploy -c fly.staging.toml
+app = "askmitra-api-staging"
+primary_region = "iad"
+
+[build]
+  dockerfile = "Dockerfile"
+  [build.args]
+    INSTALL_DEV = "false"
+
+[deploy]
+  release_command = "alembic upgrade head"
+
+[env]
+  ENVIRONMENT = "staging"
+  SITE_URL = "https://staging.askmitra.ai"
+  META_MODE = "mock" # never talk to real WhatsApp numbers from staging
+
+[processes]
+  app = "uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips=*"
+  worker = "python -m app.worker"
+
+[http_service]
+  internal_port = 8000
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0 # sleeps when nobody is testing
+  processes = ["app"]
+
+  [[http_service.checks]]
+    method = "GET"
+    path = "/health"
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "20s"
+
+[[vm]]
+  memory = "512mb"
+  cpu_kind = "shared"
+  cpus = 1

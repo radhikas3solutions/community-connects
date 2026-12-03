@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { ProductCard } from "@/components/ProductCard";
 import { ButtonLink } from "@/components/ui/Button";
 import { Container } from "@/components/ui/Container";
+import { MessageBox } from "@/components/MessageBox";
 import { getDictionary, getLang } from "@/i18n/server";
 import { getVendor, getVendorProducts, searchProducts } from "@/lib/api";
 import { localized } from "@/lib/format";
@@ -185,10 +186,20 @@ export default async function StorefrontPage({ params }: { params: Params }) {
                 <p className="whitespace-pre-line text-sm">{v.policies}</p>
               </section>
             )}
-            {v.status === "active" && (
+            {v.status === "active" && !v.can_edit && (
+              <MessageBox
+                target={{ kind: "shop", id: v.id }}
+                heading={t.chat.messageShop}
+                defaultMessage=""
+                signedIn={Boolean(session)}
+                returnTo={`/marketplace/${v.slug}`}
+                t={t.chat}
+              />
+            )}
+            {v.status === "active" && isCaterer && (
               <InquiryForm
                 vendorId={v.id}
-                defaultKind={isCaterer ? "catering" : "question"}
+                defaultKind="catering"
                 signedIn={Boolean(session)}
                 loginNext={`/marketplace/${v.slug}`}
                 lang={lang}
