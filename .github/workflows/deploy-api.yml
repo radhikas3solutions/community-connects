@@ -1,7 +1,8 @@
 name: Deploy API
 
-# Deploys the API to Fly.io after CI passes on main. Skipped until the repository has a
-# FLY_API_TOKEN secret (Settings -> Secrets and variables -> Actions); see docs/DEPLOY.md.
+# Deploys the API to Fly.io after CI passes on main, once a reviewer approves the "production"
+# environment. Skipped until the repository has a FLY_API_TOKEN secret (Settings -> Secrets and
+# variables -> Actions); see docs/DEPLOY.md and docs/STAGING_SETUP.md.
 on:
   workflow_run:
     workflows: [CI]
@@ -14,6 +15,11 @@ concurrency:
 
 jobs:
   deploy:
+    # Production needs a person's approval: in GitHub, Settings -> Environments -> production ->
+    # "Required reviewers". Until reviewers are added the environment exists but doesn't wait.
+    environment:
+      name: production
+      url: https://api.askmitra.ai/health
     if: github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     env:
