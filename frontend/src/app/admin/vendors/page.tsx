@@ -81,7 +81,22 @@ export default async function VendorReviewPage() {
       )}
       {me.role === "admin" && (
         <div className="mt-10" lang={lang}>
-          <PlanOverrideForm t={t.plans} />
+          <PlanOverrideForm
+            t={{
+              names: t.plans.names,
+              adminTitle: t.plans.adminTitle,
+              adminHint: t.plans.adminHint,
+              adminShop: t.plans.adminShop,
+              adminPlan: t.plans.adminPlan,
+              adminNone: t.plans.adminNone,
+              adminUntil: t.plans.adminUntil,
+              adminNote: t.plans.adminNote,
+              adminSave: t.plans.adminSave,
+              adminNotFound: t.plans.adminNotFound,
+              error: t.plans.error,
+              adminSaved: t.plans.adminSaved("{plan}"),
+            }}
+          />
         </div>
       )}
     </Container>
