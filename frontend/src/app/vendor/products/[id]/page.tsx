@@ -6,6 +6,8 @@ import { getDictionary } from "@/i18n/server";
 import { getCategories, getProduct } from "@/lib/api";
 import { requireMyVendor } from "../../load";
 import { ProductForm } from "../ProductForm";
+import { VariantsEditor } from "../VariantsEditor";
+import { fieldsFor } from "@/lib/categories";
 
 export const metadata: Metadata = { title: "Edit item" };
 
@@ -42,6 +44,13 @@ export default async function EditProductPage({ params }: { params: Promise<{ id
         lang={lang}
         t={t.vendor.products}
         shop={{ kinds: t.shop.kinds, veg: t.shop.veg, nonVeg: t.shop.nonVeg }}
+      />
+      <VariantsEditor
+        key={`variants-${product.updated_at}`}
+        product={product}
+        axes={fieldsFor(cats.data, product.category?.id).filter((a) => a.kind === "text" || a.kind === "select")}
+        lang={lang}
+        t={t.vendor.products.variants}
       />
     </Container>
   );

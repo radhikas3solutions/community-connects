@@ -9,7 +9,9 @@ import { BrowserApiError, browserApi } from "@/lib/browser-api";
 import { currencyForCountry, currencyLabel, currencyOptions } from "@/lib/geo";
 import { resizeForUpload } from "@/lib/resize-image";
 import { fromCents, toCents } from "@/lib/shop";
-import type { Category, Language, Product, ProductKind, ProductStatus } from "@/lib/types";
+import { AttributeFields } from "@/components/AttributeFields";
+import { fieldsFor } from "@/lib/categories";
+import type { AttributeValue, Category, Language, Product, ProductKind, ProductStatus } from "@/lib/types";
 import { Field, inputClass as input } from "../Field";
 
 const KINDS: ProductKind[] = ["product", "ad", "menu_item", "catering_package", "service"];
@@ -47,6 +49,8 @@ export function ProductForm({ vendorId, vendorCountry, product, categories, defa
   const [compareAt, setCompareAt] = useState(fromCents(product?.compare_at_cents ?? null));
   const [minOrder, setMinOrder] = useState(product?.min_order_qty?.toString() ?? "");
   const [stock, setStock] = useState(product?.stock_qty?.toString() ?? "");
+  const [attrs, setAttrs] = useState<Record<string, AttributeValue>>(product?.attributes ?? {});
+  const fields = fieldsFor(categories, categoryId ? Number(categoryId) : null);
   const [veg, setVeg] = useState<"" | "veg" | "nonveg">(
     product?.is_vegetarian == null ? "" : product.is_vegetarian ? "veg" : "nonveg",
   );
@@ -76,6 +80,7 @@ export function ProductForm({ vendorId, vendorCountry, product, categories, defa
       min_order_qty: intOrNull(minOrder) || null,
       stock_qty: intOrNull(stock),
       is_vegetarian: veg === "" ? null : veg === "veg",
+      attributes: Object.fromEntries(fields.filter((a) => a.key in attrs).map((a) => [a.key, attrs[a.key]])),
     };
     try {
       if (product) {
@@ -164,6 +169,17 @@ export function ProductForm({ vendorId, vendorCountry, product, categories, defa
             </select>
           </Field>
         </div>
+        <AttributeFields
+          fields={fields}
+          values={attrs}
+          onChange={setAttrs}
+          lang={lang}
+          inputClass={input}
+          heading={t.details}
+          yes={t.yes}
+          no={t.no}
+          choose={t.choose}
+        />
         <Field label={t.title} htmlFor="title_en">
           <input id="title_en" value={f.title_en} onChange={set("title_en")} maxLength={140} className={input} />
         </Field>

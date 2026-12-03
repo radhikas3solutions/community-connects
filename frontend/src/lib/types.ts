@@ -216,6 +216,19 @@ export interface Vendor extends VendorSummary {
   created_at: string;
 }
 
+export interface ProductVariant {
+  id: string;
+  options: Record<string, AttributeValue>;
+  label: string;
+  sku: string | null;
+  price_cents: number | null;
+  compare_at_cents: number | null;
+  stock_qty: number | null;
+  is_active: boolean;
+  barcode?: string | null;
+  cost_cents?: number | null;
+}
+
 export interface Product {
   id: string;
   kind: ProductKind;
@@ -244,6 +257,7 @@ export interface Product {
   created_at: string;
   updated_at: string;
   attributes: Record<string, AttributeValue>;
+  variants: ProductVariant[];
 }
 
 export interface Inquiry {

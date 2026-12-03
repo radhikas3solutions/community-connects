@@ -140,6 +140,32 @@ export default async function ProductPage({ params }: { params: Params }) {
             </p>
           </div>
 
+          {p.variants.length > 0 && (
+            <section aria-labelledby="options-heading" lang={lang}>
+              <h2 id="options-heading" className="mb-2 text-sm font-semibold text-muted">
+                {s.options}
+              </h2>
+              <ul className="flex flex-wrap gap-2">
+                {p.variants.map((v) => {
+                  const out = v.stock_qty === 0;
+                  const cents = v.price_cents ?? p.price_cents;
+                  return (
+                    <li
+                      key={v.id}
+                      className={`rounded-full border px-3 py-1 text-sm ${out ? "border-line text-muted line-through" : "border-ink/30"}`}
+                    >
+                      {v.label}
+                      {cents != null && v.price_cents != null && v.price_cents !== p.price_cents && (
+                        <span className="ml-1 text-muted">{money(cents, lang, p.currency)}</span>
+                      )}
+                      {out && <span className="sr-only"> ({s.soldOut})</span>}
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          )}
+
           {description && (
             <p className="whitespace-pre-line" lang={lang === "te" && p.description_te ? "te" : "en"}>
               {description}
