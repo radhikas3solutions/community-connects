@@ -6,9 +6,11 @@ before launch (tracked in docs/ROADMAP.md).
 
 from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.orm import Session
 
+from app.catalog_attributes import CATEGORY_ATTRIBUTES
 from app.db.session import get_sessionmaker
-from app.models import Category
+from app.models import Category, CategoryAttribute
 from app.models.enums import CategoryKind
 
 M, B, C, S = (
@@ -120,7 +122,49 @@ def seed_categories() -> int:
         ids = {slug: id_ for slug, id_ in db.execute(select(Category.slug, Category.id))}
         for child, parent in SUBCATEGORIES.items():
             db.execute(update(Category).where(Category.slug == child).values(parent_id=ids[parent]))
+        seed_attributes(db, ids)
         db.commit()
+    return len(rows)
+
+
+def seed_attributes(db: Session, ids: dict[str, int]) -> int:
+    """Upsert each category's detail fields (staff edits to labels are overwritten)."""
+    rows = [
+        {
+            "category_id": ids[slug],
+            "key": key,
+            "kind": kind,
+            "label_en": en,
+            "label_te": te,
+            "options": [{"value": v, "label_en": oe, "label_te": ot} for v, oe, ot in options],
+            "unit": unit,
+            "required": required,
+            "sort_order": i,
+        }
+        for slug, attrs in CATEGORY_ATTRIBUTES.items()
+        if slug in ids
+        for i, (key, kind, en, te, options, unit, required) in enumerate(attrs)
+    ]
+    if not rows:
+        return 0
+    stmt = insert(CategoryAttribute).values(rows)
+    db.execute(
+        stmt.on_conflict_do_update(
+            constraint="uq_category_attributes_key",
+            set_={
+                k: stmt.excluded[k]
+                for k in (
+                    "kind",
+                    "label_en",
+                    "label_te",
+                    "options",
+                    "unit",
+                    "required",
+                    "sort_order",
+                )
+            },
+        )
+    )
     return len(rows)
 
 

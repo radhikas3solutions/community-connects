@@ -1,7 +1,7 @@
 from app.models.ai_usage import AIUsage
 from app.models.billing import Boost, ProductView, StripeEvent, VendorSubscription, VendorView
 from app.models.business import Business, MenuItem
-from app.models.category import Category
+from app.models.category import Category, CategoryAttribute
 from app.models.chat import Chat, ChatMessage
 from app.models.inbox import ChannelAccount, Contact, Conversation, Message, MessageTemplate
 from app.models.integrations import ConsentEvent, Job, WebhookEvent
@@ -23,6 +23,7 @@ __all__ = [
     "Boost",
     "Business",
     "Category",
+    "CategoryAttribute",
     "Chat",
     "ChatMessage",
     "ChannelAccount",

@@ -94,6 +94,7 @@ from app.schemas.vendor import (
     VendorUpdate,
     slugify,
 )
+from app.services import attributes
 from app.services.geocode import (
     AddressNotFound,
     AddressQuery,
@@ -329,6 +330,7 @@ def render_products(
             min_order_qty=p.min_order_qty,
             stock_qty=p.stock_qty,
             is_vegetarian=p.is_vegetarian,
+            attributes=p.attributes or {},
             position=p.position,
             category=p.category,  # type: ignore[arg-type]
             vendor=_summary(p.vendor, urls),
@@ -837,6 +839,7 @@ def create_product(
     )
     if product.category_id is None:
         product.category_id = vendor.category_id
+    product.attributes = attributes.clean_for(db, product.category_id, payload.attributes)
     _check_publishable(product)
     if product.status in PUBLIC_PRODUCT_STATUSES:
         require_room(db, vendor.id, settings, product)
@@ -1096,6 +1099,9 @@ def update_product(
     was_public = product.status in PUBLIC_PRODUCT_STATUSES
     for key, value in changes.items():
         setattr(product, key, value)
+    if "attributes" in changes or "category_id" in changes:
+        raw = changes.get("attributes", product.attributes)
+        product.attributes = attributes.clean_for(db, product.category_id, raw)
     _check_publishable(product)
     if product.status in PUBLIC_PRODUCT_STATUSES:
         if not was_public:

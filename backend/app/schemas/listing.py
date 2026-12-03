@@ -1,5 +1,6 @@
 import uuid
 from datetime import datetime
+from typing import Any
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -34,6 +35,8 @@ class ListingBase(BaseModel):
     country: str | None = Field(default=None, pattern=r"^[A-Z]{2}$")  # ISO 3166-1 alpha-2
     # Rounded to about 1 km before it's stored (the seller's home stays private).
     location: GeoPoint | None = None
+    # Category details (size, brand, ISBN…): keys from the category's attributes; others dropped.
+    attributes: dict[str, Any] | None = Field(default=None, max_length=40)
 
     @field_validator("country", mode="before")
     @classmethod
@@ -105,6 +108,7 @@ class ListingOut(ORMModel):
     price_cents: int | None
     currency: str
     is_negotiable: bool
+    attributes: dict[str, Any] = Field(default_factory=dict)
     city: str | None
     zip_code: str | None
     country: str | None = None

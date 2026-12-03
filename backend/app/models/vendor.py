@@ -6,6 +6,7 @@ A vendor (a saree boutique, a jeweller, a caterer, a restaurant) has a public st
 
 import uuid
 from datetime import date, datetime
+from typing import Any
 
 from geoalchemy2 import Geography
 from sqlalchemy import (
@@ -248,6 +249,8 @@ class Product(TimestampMixin, Base):
     min_order_qty: Mapped[int | None] = mapped_column(Integer)  # caterers: "minimum 25 guests"
     stock_qty: Mapped[int | None] = mapped_column(Integer)  # null = not tracked
     is_vegetarian: Mapped[bool | None] = mapped_column(Boolean)
+    # Category details (size, material…), keyed by CategoryAttribute.key.
+    attributes: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, server_default="{}")
     position: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     review_note: Mapped[str | None] = mapped_column(String(500))  # moderator's takedown reason
     # Hidden because the shop is over its plan's item limit (after a downgrade). Not deleted:

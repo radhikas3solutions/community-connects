@@ -1,7 +1,7 @@
 import re
 import uuid
 from datetime import date, datetime
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -266,6 +266,8 @@ class ProductBase(BaseModel):
     min_order_qty: int | None = Field(default=None, ge=1, le=100_000)
     stock_qty: int | None = Field(default=None, ge=0, le=1_000_000)
     is_vegetarian: bool | None = None
+    # Category details (size, material…); keys outside the category's fields are dropped.
+    attributes: dict[str, Any] | None = Field(default=None, max_length=40)
     position: int | None = Field(default=None, ge=0, le=10_000)
     currency: str | None = Field(default=None, pattern=CURRENCY_PATTERN)  # ISO 4217
 
@@ -341,6 +343,7 @@ class ProductOut(BaseModel):
     min_order_qty: int | None
     stock_qty: int | None
     is_vegetarian: bool | None
+    attributes: dict[str, Any] = Field(default_factory=dict)
     position: int
     category: CategoryOut | None
     vendor: VendorSummaryOut

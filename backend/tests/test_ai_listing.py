@@ -40,6 +40,7 @@ DRAFT = {
     "price_high_usd": 35,
     "suggested_price_usd": 28,
     "confidence": 0.82,
+    "attributes": [{"key": "material", "value": "brass"}],
 }
 
 

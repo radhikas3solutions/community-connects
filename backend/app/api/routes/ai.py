@@ -18,6 +18,7 @@ from app.db.session import get_db
 from app.models import AIUsage, Category, Listing, Profile
 from app.models.enums import CategoryKind, ItemCondition, Language, ListingStatus, ListingType
 from app.schemas.listing import MAX_PRICE_CENTS, ListingOut
+from app.services import attributes
 from app.services.ai_listing import (
     CategoryChoice,
     DraftError,
@@ -210,6 +211,10 @@ def draft_listing(
         listing_type=listing_type,
         categories=[CategoryChoice(c.slug, labels[c.id]) for c in categories],
         seller_note=note,
+        category_fields={
+            c.slug: [attributes.describe(a) for a in attributes.definitions(db, c.id)]
+            for c in categories
+        },
     )
 
     try:
@@ -234,6 +239,9 @@ def draft_listing(
         )
 
     listing = build_listing(draft, listing_type, profile, {c.slug: c.id for c in categories})
+    listing.attributes = attributes.clean_for(
+        db, listing.category_id, {a.key: a.value for a in draft.attributes}
+    )
     locate_listing(listing, geocoder)
     db.add(listing)
     db.flush()

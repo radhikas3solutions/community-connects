@@ -14,7 +14,13 @@ from app.api.deps import get_drafter, get_storage
 from app.core.config import get_settings
 from app.db.session import get_sessionmaker
 from app.models import AIUsage
-from app.services.ai_listing import DraftError, DraftRequest, DraftResult, ListingDraft
+from app.services.ai_listing import (
+    AttributeValue,
+    DraftError,
+    DraftRequest,
+    DraftResult,
+    ListingDraft,
+)
 from app.services.storage import InMemoryStorage
 from tests.conftest import auth_header, make_token
 from tests.images import make_photo
@@ -33,6 +39,11 @@ DRAFT = ListingDraft(
     price_high_usd=200,
     suggested_price_usd=150,
     confidence=0.9,
+    attributes=[
+        AttributeValue(key="size", value="M"),  # ethnic-wear's own field
+        AttributeValue(key="material", value="Silk"),  # inherited from Clothing; label → value
+        AttributeValue(key="isbn", value="12345"),  # not a clothing field: dropped
+    ],
 )
 
 
@@ -104,6 +115,7 @@ def test_draft_creates_private_bilingual_listing_with_photos(
     assert listing["category"]["slug"] == "ethnic-wear"
     assert listing["condition"] == "like_new"
     assert listing["price_cents"] == 15000
+    assert listing["attributes"] == {"size": "m", "material": "silk"}
     assert (listing["ai_price_low_cents"], listing["ai_price_high_cents"]) == (12000, 20000)
     assert len(listing["images"]) == 2
     assert all(i["url"].startswith("https://storage.test/") for i in listing["images"])
@@ -113,6 +125,8 @@ def test_draft_creates_private_bilingual_listing_with_photos(
     assert len(req.images) == 2 and req.seller_note == "Worn at a wedding"
     assert "ethnic-wear" in {c.slug for c in req.categories}
     assert "temples" not in {c.slug for c in req.categories}  # business category
+    assert any(f.startswith("size (one of:") for f in req.category_fields["ethnic-wear"])
+    assert any(f.startswith("material (one of:") for f in req.category_fields["ethnic-wear"])
 
     # Stored under the owner's folder, metadata stripped
     paths = list(storage.objects)
