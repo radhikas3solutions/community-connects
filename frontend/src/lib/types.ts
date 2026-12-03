@@ -15,6 +15,18 @@ export interface ListingImage {
   height: number;
 }
 
+export type AttributeValue = string | number | boolean;
+
+export interface CategoryAttribute {
+  key: string;
+  kind: "text" | "number" | "select" | "boolean";
+  label_en: string;
+  label_te: string;
+  options: { value: string; label_en: string; label_te: string }[];
+  unit: string | null;
+  required: boolean;
+}
+
 export interface Category {
   id: number;
   slug: string;
@@ -24,6 +36,8 @@ export interface Category {
   icon: string | null;
   parent_id: number | null;
   is_community_specific: boolean;
+  /** The category's own detail fields (only from GET /categories); see fieldsFor(). */
+  attributes?: CategoryAttribute[];
 }
 
 export interface Profile {
@@ -63,6 +77,7 @@ export interface Listing {
   price_cents: number | null;
   currency: string;
   is_negotiable: boolean;
+  attributes: Record<string, AttributeValue>;
   city: string | null;
   zip_code: string | null;
   country: string | null;
@@ -228,6 +243,7 @@ export interface Product {
   plan_hidden: boolean;
   created_at: string;
   updated_at: string;
+  attributes: Record<string, AttributeValue>;
 }
 
 export interface Inquiry {

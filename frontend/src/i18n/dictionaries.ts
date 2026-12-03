@@ -283,6 +283,10 @@ const en = {
     },
   },
   edit: {
+    details: "Details",
+    yes: "Yes",
+    no: "No",
+    choose: "Choose…",
     title: "Review your listing",
     draftNotice: "This is a draft. Only you can see it until you publish.",
     aiNotice: "Written by AI from your photos. Check every detail before publishing.",
@@ -1236,6 +1240,10 @@ const te: Dictionary = {
     },
   },
   edit: {
+    details: "వివరాలు",
+    yes: "అవును",
+    no: "కాదు",
+    choose: "ఎంచుకోండి…",
     title: "మీ ప్రకటనను సరిచూడండి",
     draftNotice: "ఇది డ్రాఫ్ట్. ప్రచురించే వరకు మీకు మాత్రమే కనిపిస్తుంది.",
     aiNotice: "మీ ఫోటోల నుండి AI రాసింది. ప్రచురించే ముందు ప్రతి వివరాన్ని సరిచూసుకోండి.",

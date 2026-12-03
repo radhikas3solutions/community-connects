@@ -1,4 +1,4 @@
-import type { Category, Language } from "@/lib/types";
+import type { AttributeValue, Category, CategoryAttribute, Language } from "@/lib/types";
 
 export const categoryName = (c: Category, lang: Language) => (lang === "te" ? c.name_te : c.name_en);
 
@@ -25,3 +25,29 @@ export function withSubcategories(cats: Category[], lang: Language): { category:
     })),
   ]);
 }
+
+/** A category's detail fields: its parent's first, then its own (its own win on the same key). */
+export function fieldsFor(cats: Category[], categoryId: number | null | undefined): CategoryAttribute[] {
+  const own = cats.find((c) => c.id === categoryId);
+  if (!own) return [];
+  const parent = own.parent_id != null ? cats.find((c) => c.id === own.parent_id) : undefined;
+  const merged = new Map<string, CategoryAttribute>();
+  for (const a of [...(parent?.attributes ?? []), ...(own.attributes ?? [])]) merged.set(a.key, a);
+  return [...merged.values()];
+}
+
+/** "Silk", "Yes", "84,000 mi": a stored value as people read it. */
+export function formatAttribute(field: CategoryAttribute, value: AttributeValue, lang: Language): string {
+  if (field.kind === "boolean") return value ? (lang === "te" ? "అవును" : "Yes") : lang === "te" ? "కాదు" : "No";
+  if (field.kind === "select") {
+    const option = field.options.find((o) => o.value === value);
+    return option ? (lang === "te" ? option.label_te : option.label_en) : String(value);
+  }
+  if (field.kind === "number" && typeof value === "number") {
+    const n = value.toLocaleString(lang === "te" ? "te-IN" : "en-US");
+    return field.unit ? `${n} ${field.unit}` : n;
+  }
+  return String(value);
+}
+
+export const fieldLabel = (field: CategoryAttribute, lang: Language) => (lang === "te" ? field.label_te : field.label_en);
