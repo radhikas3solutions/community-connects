@@ -4,8 +4,35 @@
 |---|---|---|
 | 2026-12-02 | Phase 0 audit (brief v1), then extended for brief v2 (Business Hub): `GAP_ANALYSIS`, `COMPETITIVE_ANALYSIS`, `BUSINESS_HUB_PRD`, `API_SPECIFICATION`, `UI_SCREEN_INVENTORY`, `AI_ARCHITECTURE`, `CHANNEL_INTEGRATION_FRAMEWORK`, roadmap Phases 0–7 | Done, awaiting review |
 | 2026-12-02 | Before Phase 0, shipped to production on `main`: Etsy-style restyle, search bar + Donate/Rent/Sell/Buy homepage, `rent` listing type (0013), Event Decor categories (0012), Instagram-only shops, Ask Mitra cross-category fallback, restaurants only when asked, near-you ZIP fallback, newest-15 homepage, Clothing & Sarees subcategories (0014) | Live |
-| — | Sprint 0 (staging, approval gate, RLS) | Not started: awaiting approval |
-| — | Sprint 1 (messaging, notifications, team permissions) | Not started |
+| 2026-12-02 | **Sprint 0** on branch `sprint-0-1-messaging`: migration 0015 (RLS on every table) + `tests/test_rls.py`; production deploy job in the `production` GitHub environment; `fly.staging.toml` + "Deploy API (staging)" workflow; `docs/STAGING_SETUP.md` | Done in code; owner steps pending (staging Supabase, Fly staging app, Vercel preview env, environment reviewers) |
+| 2026-12-02 | **Sprint 1** on the same branch: chats with posters and shops, notifications (merged, one email per burst), shop team permissions + invitations, reserved listings (migration 0016); `/messages`, `/notifications`, `/vendor/team`, message boxes, header badges; EN + TE | Done; 221 backend tests, 40 browser tests, lint and types pass. Not merged, not deployed |
 | — | Phases 1–7 | Not started |
+
+## Sprint 0 + 1: changed files
+
+Backend: migrations `0015_enable_rls`, `0016_chats_notifications_team`; models `chat.py`,
+`notification.py`, `vendor.py` (permissions, invitations), `enums.py`; routes `chats.py`,
+`notifications.py`, `team.py`, `vendors.py`, `billing.py`, `inbox.py`, `listings.py`; service
+`notify.py`; tests `test_rls.py`, `test_chats_db.py`, `test_team_db.py`, `test_inbox_db.py`.
+Frontend: `components/MessageBox.tsx`, `components/Header.tsx`, `app/messages/*`,
+`app/notifications/*`, `app/vendor/team/*`, `app/listings/[id]/*`, `app/marketplace/[slug]/page.tsx`,
+`VendorNav.tsx`, `lib/api.ts`, `lib/types.ts`, `i18n/dictionaries.ts`, `e2e/foundation.spec.ts`.
+CI/infra: `.github/workflows/deploy-api.yml`, `.github/workflows/deploy-api-staging.yml`,
+`backend/fly.staging.toml`.
+
+## Known limitations
+
+- Signed-in screens (messages, team) were verified by API tests, not in a browser: local sign-in
+  doesn't work until `.env` points at a working (staging) Supabase project.
+- Messages refresh every 15 s while open (no live push yet).
+- No photos in chats; no block/report button yet (Phase 1 moderation).
+- Shop chats and the older one-shot inquiries both exist; inquiries remain for order and catering
+  requests.
+
+## Rollback for Sprint 0 + 1
+
+Migrations 0015–0016 are additive. Roll back the API image (`ROLLBACK_PLAN.md`); if the schema
+itself must go, `alembic downgrade 0014` (reserved listings revert to active; chats,
+notifications and invitations are dropped).
 
 Update this table at the end of every sprint.

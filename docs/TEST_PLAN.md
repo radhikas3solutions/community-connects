@@ -4,10 +4,10 @@
 
 | Suite | Runs where | Scope |
 |---|---|---|
-| Backend `pytest` (211 tests, 28 files) | CI job `api` against PostGIS 16; locally `docker compose exec api pytest -q` | Auth, listings, AI drafts (fake drafter), directory, imports, shops, billing (fake Stripe), inbox and webhooks (mock Meta), near-me, Ask Mitra (fake agent), schemas |
+| Backend `pytest` (221 tests) | CI job `api` against PostGIS 16; locally `docker compose exec api pytest -q` | Auth, listings, AI drafts (fake drafter), directory, imports, shops, billing (fake Stripe), inbox and webhooks (mock Meta), near-me, Ask Mitra (fake agent), schemas |
 | Migrations | CI: `alembic downgrade base && alembic upgrade head` | Every migration reversible |
 | Lint | `ruff check`, `ruff format --check`; `eslint`, `tsc --noEmit` | Style and types |
-| Browser `playwright` (19 tests × desktop + mobile) | CI job `web`, production build, API offline | Pages render, navigation, sign-in gates, 404s, language toggle |
+| Browser `playwright` (20 tests × desktop + mobile) | CI job `web`, production build, API offline | Pages render, navigation, sign-in gates, 404s, language toggle |
 
 Note: Playwright against the local **dev** server from another container fails because Next.js
 blocks cross-origin dev resources; run e2e like CI (production build) or add
