@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ButtonLink } from "@/components/ui/Button";
 import { Container } from "@/components/ui/Container";
+import { MessageBox } from "@/components/MessageBox";
 import { ShareListing } from "@/components/ShareListing";
 import { getDictionary, getLang } from "@/i18n/server";
 import { getListing } from "@/lib/api";
@@ -11,6 +12,7 @@ import { formatPrice, listingTypeLabel, localized } from "@/lib/format";
 import { listingCoverUrl, listingShareText, listingShareUrl, shareLabels } from "@/lib/share";
 import { getSession } from "@/lib/supabase/server";
 import type { Listing } from "@/lib/types";
+import { ListingStatusActions } from "./ListingStatusActions";
 
 type Params = Promise<{ id: string }>;
 
@@ -127,6 +129,11 @@ export default async function ListingPage({ params }: { params: Params }) {
             {listing.status === "sold" && (
               <span className="rounded-full bg-ink px-2 py-0.5 text-xs font-semibold text-white">{t.detail.sold}</span>
             )}
+            {listing.status === "reserved" && (
+              <span className="rounded-full bg-accent-100 px-2 py-0.5 text-xs font-semibold text-accent-600">
+                {t.listingStatus.reserved}
+              </span>
+            )}
           </div>
           <h1 className="text-3xl font-bold" lang={listing.title_te && lang === "te" ? "te" : "en"}>
             {title}
@@ -184,12 +191,40 @@ export default async function ListingPage({ params }: { params: Params }) {
           )}
 
           {isOwner ? (
-            <ButtonLink href={`/listings/${listing.id}/edit`} variant="secondary">
-              ✏️ {t.detail.edit}
-            </ButtonLink>
-          ) : (
-            <p className="rounded-xl bg-brand-50 p-3 text-sm text-brand-700">{t.detail.contactSoon}</p>
-          )}
+            <div className="space-y-3">
+              <ListingStatusActions
+                listingId={listing.id}
+                status={listing.status}
+                listingType={listing.listing_type}
+                t={t.listingStatus}
+              />
+              <div className="flex flex-wrap gap-2">
+                <ButtonLink href={`/listings/${listing.id}/edit`} variant="secondary">
+                  ✏️ {t.detail.edit}
+                </ButtonLink>
+                <ButtonLink href="/messages" variant="ghost">
+                  💬 {t.chat.title}
+                </ButtonLink>
+              </div>
+            </div>
+          ) : listing.status === "active" || listing.status === "reserved" ? (
+            <MessageBox
+              target={{ kind: "listing", id: listing.id }}
+              heading={
+                listing.listing_type === "free"
+                  ? t.chat.messageGiver
+                  : listing.listing_type === "rent"
+                    ? t.chat.messageRenter
+                    : listing.listing_type === "buy"
+                      ? t.chat.messageWanted
+                      : t.chat.messageSeller
+              }
+              defaultMessage={t.chat.firstMessage.replace("{title}", title)}
+              signedIn={Boolean(session)}
+              returnTo={`/listings/${listing.id}`}
+              t={t.chat}
+            />
+          ) : null}
         </section>
       </div>
     </Container>

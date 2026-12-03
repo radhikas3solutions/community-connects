@@ -51,7 +51,7 @@ export default async function VendorProductsPage({ searchParams }: { searchParam
         </h1>
         <ButtonLink href="/vendor/products/new">➕ {v.newItem}</ButtonLink>
       </div>
-      <VendorNav vendor={vendor} t={v} current="products" planLabel={`${t.plans.nav} · ${t.plans.names[vendor.plan]}`} />
+      <VendorNav vendor={vendor} t={v} current="products" planLabel={`${t.plans.nav} · ${t.plans.names[vendor.plan]}`} teamLabel={t.team.nav} />
       {boostDone && (
         <p role="status" className="mb-4 rounded-xl border border-brand-200 bg-brand-50 p-4 text-sm text-brand-700" lang={lang}>
           {p.boostSuccess}

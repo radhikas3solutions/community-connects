@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { LanguageToggle } from "@/components/LanguageToggle";
 import { ScrollRow } from "@/components/ScrollRow";
 import { ButtonLink } from "@/components/ui/Button";
@@ -35,7 +36,49 @@ function SearchBar({ t, id, className = "" }: { t: Dictionary["search"]; id: str
   );
 }
 
-export function Header({ t, lang, signedIn }: { t: Dictionary; lang: Language; signedIn: boolean }) {
+function IconLink({ href, label, count, children }: { href: string; label: string; count: number; children: ReactNode }) {
+  return (
+    <Link
+      href={href}
+      aria-label={count ? `${label} (${count})` : label}
+      title={label}
+      className="relative grid size-9 place-items-center rounded-full text-ink/80 hover:bg-brand-50 hover:text-ink"
+    >
+      {children}
+      {count > 0 && (
+        <span
+          aria-hidden
+          className="absolute -top-0.5 -right-0.5 grid min-w-[1.1rem] place-items-center rounded-full bg-accent-500 px-1 text-[0.65rem] leading-[1.1rem] font-bold text-white"
+        >
+          {count > 9 ? "9+" : count}
+        </span>
+      )}
+    </Link>
+  );
+}
+
+const ICON = {
+  className: "size-5",
+  fill: "none",
+  stroke: "currentColor",
+  strokeWidth: 1.8,
+  strokeLinecap: "round" as const,
+  strokeLinejoin: "round" as const,
+  "aria-hidden": true,
+  viewBox: "0 0 24 24",
+};
+
+export function Header({
+  t,
+  lang,
+  signedIn,
+  counts = { chats: 0, notifications: 0 },
+}: {
+  t: Dictionary;
+  lang: Language;
+  signedIn: boolean;
+  counts?: { chats: number; notifications: number };
+}) {
   const link = "shrink-0 rounded-full px-3 py-1.5 text-ink/80 hover:bg-brand-50 hover:text-ink";
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-surface/95 backdrop-blur">
@@ -48,7 +91,22 @@ export function Header({ t, lang, signedIn }: { t: Dictionary; lang: Language; s
 
         <SearchBar t={t.search} id="site-search" className="hidden flex-1 md:block" />
 
-        <div className="ml-auto flex shrink-0 items-center gap-2 whitespace-nowrap md:ml-0">
+        <div className="ml-auto flex shrink-0 items-center gap-1 whitespace-nowrap sm:gap-2 md:ml-0">
+          {signedIn && (
+            <>
+              <IconLink href="/messages" label={t.nav.messages} count={counts.chats}>
+                <svg {...ICON}>
+                  <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.4A8 8 0 1 1 21 12Z" />
+                </svg>
+              </IconLink>
+              <IconLink href="/notifications" label={t.nav.notifications} count={counts.notifications}>
+                <svg {...ICON}>
+                  <path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+                  <path d="M10.3 21a1.9 1.9 0 0 0 3.4 0" />
+                </svg>
+              </IconLink>
+            </>
+          )}
           <LanguageToggle lang={lang} />
           {signedIn ? (
             <ButtonLink href="/account" variant="secondary" size="sm">

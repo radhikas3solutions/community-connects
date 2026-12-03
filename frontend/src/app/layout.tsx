@@ -6,6 +6,7 @@ import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
 import { RegisterServiceWorker } from "@/components/RegisterServiceWorker";
 import { getDictionary } from "@/i18n/server";
+import { getUnreadCounts } from "@/lib/api";
 import { SITE_URL } from "@/lib/env";
 import { getSession } from "@/lib/supabase/server";
 import "./globals.css";
@@ -54,6 +55,7 @@ export const viewport: Viewport = { themeColor: "#ffffff", width: "device-width"
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const [{ lang, t }, session] = await Promise.all([getDictionary(), getSession()]);
+  const counts = session ? await getUnreadCounts(session.accessToken) : undefined;
   return (
     <html lang={lang} className={`${inter.variable} ${serif.variable} ${telugu.variable}`}>
       <body className="flex min-h-dvh flex-col font-sans">
@@ -63,7 +65,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         >
           Skip to content
         </a>
-        <Header t={t} lang={lang} signedIn={Boolean(session)} />
+        <Header t={t} lang={lang} signedIn={Boolean(session)} counts={counts} />
         <main id="main" className="flex-1">
           {children}
         </main>

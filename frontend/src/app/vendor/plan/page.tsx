@@ -45,7 +45,7 @@ export default async function VendorPlanPage({ searchParams }: { searchParams: S
       <h1 className="mb-4 text-3xl font-bold" lang={lang}>
         {vendorName(vendor, lang)}
       </h1>
-      <VendorNav vendor={vendor} t={t.vendor} current="plan" planLabel={`${p.nav} · ${p.names[sub.plan]}`} />
+      <VendorNav vendor={vendor} t={t.vendor} current="plan" planLabel={`${p.nav} · ${p.names[sub.plan]}`} teamLabel={t.team.nav} />
 
       <section className="mb-6 flex flex-wrap items-end justify-between gap-3" lang={lang}>
         <div>

@@ -16,7 +16,7 @@ export default async function SocialInboxPage() {
       <h1 className="mb-4 text-3xl font-bold" lang={lang}>
         {vendorName(vendor, lang)}
       </h1>
-      <VendorNav vendor={vendor} t={t.vendor} current="social" planLabel={`${t.plans.nav} · ${t.plans.names[vendor.plan]}`} />
+      <VendorNav vendor={vendor} t={t.vendor} current="social" planLabel={`${t.plans.nav} · ${t.plans.names[vendor.plan]}`} teamLabel={t.team.nav} />
       {vendor.inbox_enabled ? (
         <SocialInbox vendorId={vendor.id} lang={lang} />
       ) : (

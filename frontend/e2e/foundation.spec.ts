@@ -18,6 +18,16 @@ test.describe("UI foundation", () => {
     await expect(page).toHaveURL(/\/listings\?q=crib$/);
   });
 
+  test("messages, notifications and team invitations require sign-in", async ({ page }) => {
+    for (const path of ["/messages", "/notifications", "/vendor/team/join?token=abc"]) {
+      await page.goto(path);
+      await expect(page).toHaveURL(/\/login\?next=/);
+    }
+    // Signed out: no message or notification icons in the header.
+    await page.goto("/");
+    await expect(page.locator("header").getByRole("link", { name: /^Messages/ })).toHaveCount(0);
+  });
+
   test("main menu has no Ask or Events", async ({ page }) => {
     await page.goto("/");
     const menu = page.getByRole("navigation", { name: "Main" });
