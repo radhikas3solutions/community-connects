@@ -167,3 +167,25 @@ def generate(
         have.add(label(defs, options).lower())
         added.append({"options": options, **defaults})
     replace(db, product, current + added)
+
+
+def suggest(db: Session, product: Product, raw: dict[str, list[str]]) -> dict[str, list[str]]:
+    """Clean AI-suggested option values ({"size": ["S", "M"]}) for the owner to review: keys the
+    item can vary by, valid values only, at most MAX_AXES keys with two or more values each."""
+    defs = axes(db, product)
+    out: dict[str, list[str]] = {}
+    for key, values in raw.items():
+        kept: list[str] = []
+        for value in values[:20]:
+            try:
+                cleaned = clean_options(defs, {key: value})
+            except HTTPException:
+                continue
+            text = str(cleaned[key])
+            if text not in kept:
+                kept.append(text)
+        if len(kept) >= 2 and key not in out:
+            out[key] = kept
+        if len(out) == MAX_AXES:
+            break
+    return out

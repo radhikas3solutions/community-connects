@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import type { Dictionary } from "@/i18n/dictionaries";
 import { BrowserApiError, browserApi } from "@/lib/browser-api";
@@ -8,6 +8,7 @@ import { fieldLabel } from "@/lib/categories";
 import { fromCents, toCents } from "@/lib/shop";
 import type { CategoryAttribute, Language, Product, ProductVariant } from "@/lib/types";
 import { inputClass } from "../Field";
+import { suggestionKey } from "./AiStudio";
 
 type T = Dictionary["vendor"]["products"]["variants"];
 
@@ -56,6 +57,37 @@ export function VariantsEditor({
   const [typed, setTyped] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
+  const [suggested, setSuggested] = useState(false);
+
+  // Options the AI Listing Studio saw in the photos: prefill the choices for the owner to check.
+  useEffect(() => {
+    let raw: string | null = null;
+    try {
+      raw = sessionStorage.getItem(suggestionKey(product.id));
+      sessionStorage.removeItem(suggestionKey(product.id));
+    } catch {
+      return;
+    }
+    if (!raw) return;
+    let found: Record<string, string[]>;
+    try {
+      found = JSON.parse(raw) as Record<string, string[]>;
+    } catch {
+      return;
+    }
+    const nextPicked: Record<string, string[]> = {};
+    const nextTyped: Record<string, string> = {};
+    for (const [key, list] of Object.entries(found)) {
+      const axis = axes.find((a) => a.key === key);
+      if (axis?.kind === "select") nextPicked[key] = list.filter((v) => axis.options.some((o) => o.value === v));
+      else if (axis || key === "option") nextTyped[key] = list.join(", ");
+    }
+    // Reading browser storage after hydration is the point of this effect.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setPicked(nextPicked);
+    setTyped(nextTyped);
+    setSuggested(true);
+  }, [product.id, axes]);
 
   const update = (i: number, patch: Partial<Row>) => setRows((prev) => prev.map((r, j) => (j === i ? { ...r, ...patch } : r)));
 
@@ -112,6 +144,11 @@ export function VariantsEditor({
       </div>
 
       <div className="space-y-3 rounded-xl bg-brand-50 p-3">
+        {suggested && (
+          <p role="status" className="text-sm font-medium text-brand-700">
+            ✨ {t.suggested}
+          </p>
+        )}
         {axes.map((a) =>
           a.kind === "select" ? (
             <fieldset key={a.key}>

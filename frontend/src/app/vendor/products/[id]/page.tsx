@@ -11,8 +11,14 @@ import { fieldsFor } from "@/lib/categories";
 
 export const metadata: Metadata = { title: "Edit item" };
 
-export default async function EditProductPage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
+export default async function EditProductPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ ai?: string }>;
+}) {
+  const [{ id }, { ai }] = await Promise.all([params, searchParams]);
   const [{ lang, t }, { session, vendor }, cats] = await Promise.all([
     getDictionary(),
     requireMyVendor(`/vendor/products/${id}`),
@@ -34,6 +40,11 @@ export default async function EditProductPage({ params }: { params: Promise<{ id
       <h1 className="mt-2 text-3xl font-bold" lang={lang}>
         {t.vendor.products.editTitle}
       </h1>
+      {ai === "1" && product.status === "draft" && (
+        <p role="status" className="mt-4 rounded-xl border border-brand-200 bg-brand-50 p-3 text-sm" lang={lang}>
+          ✨ {t.vendor.products.studio.review}
+        </p>
+      )}
       <ProductForm
         key={product.updated_at + product.images.length}
         vendorId={vendor.id}

@@ -458,3 +458,10 @@ class InquiryOut(BaseModel):
     product: InquiryProductOut | None
     vendor: VendorSummaryOut
     created_at: datetime
+
+
+class ProductDraftOut(BaseModel):
+    """An AI-drafted shop item (saved as a draft) and the options the AI saw, for review."""
+
+    product: ProductOut
+    suggested_options: dict[str, list[str]]

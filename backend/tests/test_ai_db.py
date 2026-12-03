@@ -44,6 +44,7 @@ DRAFT = ListingDraft(
         AttributeValue(key="material", value="Silk"),  # inherited from Clothing; label → value
         AttributeValue(key="isbn", value="12345"),  # not a clothing field: dropped
     ],
+    options=[],
 )
 
 

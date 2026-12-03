@@ -816,6 +816,17 @@ def vendor_products(
     return render_products(list(rows), storage, private=True, db=db)
 
 
+def check_product_room(db: Session, vendor: Vendor) -> None:
+    """Hard cap on items per shop (drafts included), separate from the plan's public limit."""
+    count = db.scalar(
+        select(func.count())
+        .select_from(Product)
+        .where(Product.vendor_id == vendor.id, Product.status != ProductStatus.REMOVED)
+    )
+    if (count or 0) >= MAX_PRODUCTS_PER_VENDOR:
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "This shop has too many items")
+
+
 def _check_publishable(product: Product) -> None:
     if not (product.title_en or product.title_te):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "A title is required")
@@ -843,13 +854,7 @@ def create_product(
 ) -> ProductOut:
     vendor = _get_editable_vendor(db, vendor_id, profile, VendorPermission.PRODUCTS)
     _validate_shop_category(db, payload.category_id)
-    count = db.scalar(
-        select(func.count())
-        .select_from(Product)
-        .where(Product.vendor_id == vendor.id, Product.status != ProductStatus.REMOVED)
-    )
-    if (count or 0) >= MAX_PRODUCTS_PER_VENDOR:
-        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "This shop has too many items")
+    check_product_room(db, vendor)
     data = payload.model_dump(exclude_none=True, exclude={"status"})
     product = Product(
         **data,
