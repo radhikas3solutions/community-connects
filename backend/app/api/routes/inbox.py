@@ -32,6 +32,7 @@ from app.models.enums import (
     ChannelStatus,
     ConsentAction,
     ConversationStatus,
+    VendorPermission,
     VendorRole,
 )
 from app.services import consent, inbox
@@ -48,12 +49,12 @@ router = APIRouter(prefix="/vendors/{vendor_id}/inbox", tags=["inbox"])
 
 
 def _member_role(vendor: Vendor, profile: Profile) -> VendorRole:
-    role = next((m.role for m in vendor.members if m.profile_id == profile.id), None)
-    if role is None:
+    member = next((m for m in vendor.members if m.profile_id == profile.id), None)
+    if member is None or not member.can(VendorPermission.INQUIRIES):
         raise HTTPException(
             status.HTTP_403_FORBIDDEN, "Only people who run this shop can use its inbox"
         )
-    return role
+    return member.role
 
 
 def _vendor(db: Session, vendor_id: uuid.UUID) -> Vendor:

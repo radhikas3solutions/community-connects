@@ -32,7 +32,9 @@ router = APIRouter(prefix="/listings", tags=["listings"])
 # Stored pickup points are rounded to ~1 km so a seller's home address is never exposed.
 LOCATION_PRECISION = 2
 STAFF = (UserRole.MODERATOR, UserRole.ADMIN)
-PUBLIC_STATUSES = (ListingStatus.ACTIVE, ListingStatus.SOLD)
+PUBLIC_STATUSES = (ListingStatus.ACTIVE, ListingStatus.RESERVED, ListingStatus.SOLD)
+# Shown when browsing and searching: reserved items stay visible (with a badge) until handed over.
+BROWSABLE = (ListingStatus.ACTIVE, ListingStatus.RESERVED)
 
 
 def _point(p: GeoPoint) -> WKTElement:
@@ -176,7 +178,7 @@ def search_listings(
     elif sort == "nearest" or radius_km:
         origin = WKTElement(f"POINT({settings.default_lng} {settings.default_lat})", srid=4326)
 
-    stmt = _base_query(origin).where(Listing.status == ListingStatus.ACTIVE)
+    stmt = _base_query(origin).where(Listing.status.in_(BROWSABLE))
     filters = []
     if listing_type:
         filters.append(Listing.listing_type == listing_type)

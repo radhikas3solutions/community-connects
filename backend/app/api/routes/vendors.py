@@ -71,6 +71,7 @@ from app.models.enums import (
     ProductKind,
     ProductStatus,
     UserRole,
+    VendorPermission,
     VendorRole,
     VendorStatus,
 )
@@ -380,10 +381,28 @@ def _get_vendor(db: Session, vendor_id: uuid.UUID) -> Vendor:
     return vendor
 
 
-def _get_editable_vendor(db: Session, vendor_id: uuid.UUID, profile: Profile) -> Vendor:
+def _get_editable_vendor(
+    db: Session,
+    vendor_id: uuid.UUID,
+    profile: Profile,
+    need: VendorPermission | None = None,
+) -> Vendor:
+    """The shop, if this person runs it. `need`: what a staff member must be allowed to do
+    (owners and platform staff can do everything)."""
     vendor = _get_vendor(db, vendor_id)
     if not _can_edit(vendor, profile):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "You don't manage this shop")
+    if need is not None and not _is_staff(profile):
+        member = next((m for m in vendor.members if m.profile_id == profile.id), None)
+        if member is not None and not member.can(need):
+            raise HTTPException(
+                status.HTTP_403_FORBIDDEN,
+                detail={
+                    "code": "permission",
+                    "message": "Ask the shop owner for access to this part of the shop",
+                    "permission": need.value,
+                },
+            )
     if vendor.status == VendorStatus.SUSPENDED and not _is_staff(profile):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "This shop is suspended")
     return vendor
@@ -398,7 +417,7 @@ def _get_product(db: Session, product_id: uuid.UUID) -> Product:
 
 def _get_editable_product(db: Session, product_id: uuid.UUID, profile: Profile) -> Product:
     product = _get_product(db, product_id)
-    _get_editable_vendor(db, product.vendor_id, profile)
+    _get_editable_vendor(db, product.vendor_id, profile, VendorPermission.PRODUCTS)
     return product
 
 
@@ -643,7 +662,7 @@ def update_vendor(
     storage: PhotoStorage | None = Depends(get_storage),
     geocoder: Geocoder = Depends(get_geocoder),
 ) -> VendorOut:
-    vendor = _get_editable_vendor(db, vendor_id, profile)
+    vendor = _get_editable_vendor(db, vendor_id, profile, VendorPermission.ADMIN)
     changes = payload.model_dump(exclude_unset=True)
     if "name" in changes and not changes["name"]:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "A shop name is required")
@@ -735,7 +754,7 @@ def upload_logo(
     profile: Profile = Depends(get_current_profile),
     storage: PhotoStorage = Depends(require_storage),
 ) -> VendorOut:
-    vendor = _get_editable_vendor(db, vendor_id, profile)
+    vendor = _get_editable_vendor(db, vendor_id, profile, VendorPermission.ADMIN)
     _replace_vendor_photo(db, vendor, photo, settings, storage, "logo_path")
     db.refresh(vendor)
     return _vendor_out(db, vendor, profile, storage)
@@ -750,7 +769,7 @@ def upload_banner(
     profile: Profile = Depends(get_current_profile),
     storage: PhotoStorage = Depends(require_storage),
 ) -> VendorOut:
-    vendor = _get_editable_vendor(db, vendor_id, profile)
+    vendor = _get_editable_vendor(db, vendor_id, profile, VendorPermission.ADMIN)
     _replace_vendor_photo(db, vendor, photo, settings, storage, "banner_path")
     db.refresh(vendor)
     return _vendor_out(db, vendor, profile, storage)
@@ -767,7 +786,7 @@ def vendor_products(
     storage: PhotoStorage | None = Depends(get_storage),
 ) -> list[ProductOut]:
     """Everything in the shop, drafts and hidden items included (for the dashboard)."""
-    vendor = _get_editable_vendor(db, vendor_id, profile)
+    vendor = _get_editable_vendor(db, vendor_id, profile, VendorPermission.PRODUCTS)
     rows = db.scalars(
         select(Product)
         .where(Product.vendor_id == vendor.id, Product.status.in_(DASHBOARD_STATUSES))
@@ -801,7 +820,7 @@ def create_product(
     storage: PhotoStorage | None = Depends(get_storage),
     settings: Settings = Depends(get_settings),
 ) -> ProductOut:
-    vendor = _get_editable_vendor(db, vendor_id, profile)
+    vendor = _get_editable_vendor(db, vendor_id, profile, VendorPermission.PRODUCTS)
     _validate_shop_category(db, payload.category_id)
     count = db.scalar(
         select(func.count())
@@ -839,7 +858,7 @@ def vendor_inquiries(
     status_: InquiryStatus | None = Query(default=None, alias="status"),
     limit: int = Query(default=100, ge=1, le=200),
 ) -> list[InquiryOut]:
-    vendor = _get_editable_vendor(db, vendor_id, profile)
+    vendor = _get_editable_vendor(db, vendor_id, profile, VendorPermission.INQUIRIES)
     stmt = select(Inquiry).where(Inquiry.vendor_id == vendor.id)
     if status_ is not None:
         stmt = stmt.where(Inquiry.status == status_)
@@ -1216,7 +1235,7 @@ def update_inquiry(
     inquiry = db.get(Inquiry, inquiry_id)
     if inquiry is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Inquiry not found")
-    vendor = _get_editable_vendor(db, inquiry.vendor_id, profile)
+    vendor = _get_editable_vendor(db, inquiry.vendor_id, profile, VendorPermission.INQUIRIES)
     changes = payload.model_dump(exclude_unset=True)
     if changes.get("status") is not None:
         inquiry.status = changes["status"]

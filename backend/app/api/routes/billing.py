@@ -45,6 +45,7 @@ from app.models.enums import (
     BoostSource,
     ProductStatus,
     SubscriptionStatus,
+    VendorPermission,
     VendorRole,
     VendorStatus,
 )
@@ -184,7 +185,7 @@ def get_vendor_subscription(
     profile: Profile = Depends(get_current_profile),
     settings: Settings = Depends(get_settings),
 ) -> SubscriptionOut:
-    vendor = _get_editable_vendor(db, vendor_id, profile)
+    vendor = _get_editable_vendor(db, vendor_id, profile, VendorPermission.FINANCE)
     # Also catches a grace period that ran out since the last webhook.
     hidden = apply_plan_limits(db, vendor.id, settings)
     db.commit()
@@ -351,7 +352,7 @@ def list_boosts(
     db: Session = Depends(get_db),
     profile: Profile = Depends(get_current_profile),
 ) -> list[BoostOut]:
-    vendor = _get_editable_vendor(db, vendor_id, profile)
+    vendor = _get_editable_vendor(db, vendor_id, profile, VendorPermission.MARKETING)
     now = _now()
     rows = db.execute(
         select(Boost, Product)
@@ -441,7 +442,7 @@ def vendor_stats(
     profile: Profile = Depends(get_current_profile),
     settings: Settings = Depends(get_settings),
 ) -> StatsOut:
-    vendor = _get_editable_vendor(db, vendor_id, profile)
+    vendor = _get_editable_vendor(db, vendor_id, profile, VendorPermission.FINANCE)
     spec = vendor_plan(db, vendor.id, settings)
     if spec.stats == "none" and not _is_staff(profile):
         raise HTTPException(

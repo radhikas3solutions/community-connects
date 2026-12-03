@@ -11,12 +11,15 @@ from app.api.routes import (
     billing,
     businesses,
     categories,
+    chats,
     health,
     imports,
     inbox,
     listings,
     map,
     me,
+    notifications,
+    team,
     vendors,
     webhooks,
 )
@@ -57,6 +60,9 @@ def create_app() -> FastAPI:
         webhooks,
         inbox,
         map,
+        chats,
+        notifications,
+        team,
     ):
         v1.include_router(module.router)
     for router in (*vendors.routers, *billing.routers):

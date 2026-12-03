@@ -33,6 +33,7 @@ class ListingStatus(StrEnum):
     DRAFT = "draft"
     PENDING_REVIEW = "pending_review"
     ACTIVE = "active"
+    RESERVED = "reserved"  # promised to someone; still visible, not yet handed over
     SOLD = "sold"
     REMOVED = "removed"
 
@@ -81,6 +82,24 @@ class VendorStatus(StrEnum):
 class VendorRole(StrEnum):
     OWNER = "owner"
     STAFF = "staff"
+
+
+class VendorPermission(StrEnum):
+    """What a shop's staff member may do. Owners can do everything."""
+
+    PRODUCTS = "products"  # catalogue, photos
+    INVENTORY = "inventory"
+    ORDERS = "orders"
+    RENTALS = "rentals"
+    INQUIRIES = "inquiries"  # inquiries, chats, inbox
+    MARKETING = "marketing"
+    FINANCE = "finance"  # stats, reports, billing views
+    ADMIN = "admin"  # storefront settings, team
+
+
+class ChatSubject(StrEnum):
+    LISTING = "listing"  # about a neighbour's listing
+    SHOP = "shop"  # with a shop (optionally about one of its items)
 
 
 class ProductKind(StrEnum):
