@@ -11,7 +11,9 @@ import { getVendor, getVendorProducts, searchProducts } from "@/lib/api";
 import { localized } from "@/lib/format";
 import { vendorName } from "@/lib/shop";
 import { getSession } from "@/lib/supabase/server";
-import type { Product, Vendor } from "@/lib/types";
+import type { Product, ProductKind, Vendor } from "@/lib/types";
+import { FollowButton } from "../FollowButton";
+import { OpeningHours } from "../OpeningHours";
 import { InquiryForm } from "../InquiryForm";
 import { VendorContact, VendorStatusBanner } from "../VendorContact";
 
@@ -68,6 +70,11 @@ export default async function StorefrontPage({ params }: { params: Params }) {
     Boolean,
   );
   const isCaterer = v.category?.slug === "shop-caterers";
+  // Services, menus and offers each get their own heading when a shop has more than one kind.
+  const order: ProductKind[] = ["product", "service", "menu_item", "catering_package", "ad"];
+  const groups = order
+    .map((kind) => [kind, items.filter((p) => p.kind === kind)] as const)
+    .filter(([, list]) => list.length > 0);
 
   return (
     <div>
@@ -104,10 +111,21 @@ export default async function StorefrontPage({ params }: { params: Params }) {
               {v.is_verified && <span className="ml-2 font-semibold text-brand-700">✓ {s.verified}</span>}
             </p>
           </div>
-          {v.can_edit && (
+          {v.can_edit ? (
             <ButtonLink href="/vendor" variant="secondary" size="sm">
               ⚙️ {s.manage}
             </ButtonLink>
+          ) : (
+            v.status === "active" && (
+              <FollowButton
+                vendorId={v.id}
+                following={Boolean(v.following)}
+                count={v.follower_count}
+                signedIn={Boolean(session)}
+                loginNext={`/marketplace/${v.slug}`}
+                t={{ follow: s.follow, followingNow: s.followingNow, followers: s.followers, followHint: s.followHint }}
+              />
+            )
           )}
         </header>
 
@@ -121,13 +139,22 @@ export default async function StorefrontPage({ params }: { params: Params }) {
               {s.items}
             </h2>
             {items.length ? (
-              <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3">
-                {items.map((p) => (
-                  <li key={p.id}>
-                    <ProductCard product={p} lang={lang} t={t} showVendor={false} />
-                  </li>
-                ))}
-              </ul>
+              groups.map(([kind, list]) => (
+                <div key={kind} className="mb-6">
+                  {groups.length > 1 && (
+                    <h3 className="mb-2 text-lg font-semibold" lang={lang}>
+                      {s.groups[kind]}
+                    </h3>
+                  )}
+                  <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+                    {list.map((p) => (
+                      <li key={p.id}>
+                        <ProductCard product={p} lang={lang} t={t} showVendor={false} />
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))
             ) : (
               <p className="rounded-xl border border-dashed border-line p-8 text-center text-muted" lang={lang}>
                 {s.empty}
@@ -142,6 +169,7 @@ export default async function StorefrontPage({ params }: { params: Params }) {
                 <p className="whitespace-pre-line text-sm">{about}</p>
               </section>
             )}
+            <OpeningHours vendor={v} lang={lang} t={s} />
             {(v.location || v.city) && (
               <section aria-labelledby="where-heading" className="text-sm">
                 <h2 id="where-heading" className="mb-2 text-lg font-bold" lang={lang}>

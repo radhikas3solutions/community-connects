@@ -200,6 +200,12 @@ export interface Vendor extends VendorSummary {
   offers_delivery: boolean;
   offers_shipping: boolean;
   policies: string | null;
+  /** {"mon": [["09:00", "18:00"]], ...}; days left out are closed; null = hours not set. */
+  hours: Partial<Record<Weekday, [string, string][]>> | null;
+  hours_note: string | null;
+  follower_count: number;
+  /** Signed-in viewers only. */
+  following: boolean | null;
   business_id: string | null;
   banner_url: string | null;
   product_count: number;
@@ -580,3 +586,6 @@ export type HubTipCode =
   | "no_telugu"
   | "plan_hidden"
   | "storefront";
+
+export const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
+export type Weekday = (typeof WEEKDAYS)[number];

@@ -7,6 +7,7 @@
 """
 
 import contextlib
+import io
 import logging
 import uuid
 from collections.abc import Iterable, Sequence
@@ -14,6 +15,7 @@ from dataclasses import asdict
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+import segno
 from fastapi import (
     APIRouter,
     BackgroundTasks,
@@ -21,6 +23,7 @@ from fastapi import (
     File,
     HTTPException,
     Query,
+    Response,
     UploadFile,
     status,
 )
@@ -38,6 +41,7 @@ from sqlalchemy import (
     or_,
     select,
 )
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.deps import (
@@ -76,10 +80,11 @@ from app.models.enums import (
     VendorRole,
     VendorStatus,
 )
-from app.models.vendor import VendorMember
+from app.models.vendor import VendorFollow, VendorMember
 from app.schemas.common import GeoPoint, Page
 from app.schemas.vendor import (
     CONTACT_MISSING,
+    FollowOut,
     GenerateVariantsIn,
     HubOverviewOut,
     InquiryCreate,
@@ -108,6 +113,7 @@ from app.services.geocode import (
     point_lat_lng,
 )
 from app.services.mailer import Mailer
+from app.services.notify import notify
 from app.services.storage import PhotoStorage
 from app.services.vendor_plans import boosted, get_subscription, record_view, require_room
 
@@ -214,6 +220,49 @@ def _summary(vendor: Vendor, urls: dict[str, str]) -> VendorSummaryOut:
     )
 
 
+def _follower_count(db: Session, vendor_id: uuid.UUID) -> int:
+    return (
+        db.scalar(
+            select(func.count())
+            .select_from(VendorFollow)
+            .where(VendorFollow.vendor_id == vendor_id)
+        )
+        or 0
+    )
+
+
+def _is_following(db: Session, vendor_id: uuid.UUID, profile_id: uuid.UUID) -> bool:
+    return db.get(VendorFollow, (vendor_id, profile_id)) is not None
+
+
+MAX_FOLLOWER_ALERTS = 5000
+
+
+def _tell_followers(db: Session, product: Product) -> None:
+    """In-app alert to the shop's followers when an item goes live. Unread alerts from the same
+    shop merge into one ("3 new items"), and there's no email, so a busy shop never floods
+    anyone. The caller commits."""
+    vendor = product.vendor
+    if vendor.status != VendorStatus.ACTIVE or product.plan_hidden:
+        return
+    followers = db.scalars(
+        select(VendorFollow.profile_id)
+        .where(VendorFollow.vendor_id == vendor.id)
+        .limit(MAX_FOLLOWER_ALERTS)
+    ).all()
+    title = product.title_en or product.title_te or ""
+    for profile_id in followers:
+        notify(
+            db,
+            profile_id,
+            kind="shop_new_item",
+            title=f"New from {vendor.name}: {title}",
+            link=f"/marketplace/{vendor.slug}/{product.id}",
+            data={"vendor_id": str(vendor.id), "product_id": str(product.id)},
+            dedupe_key=f"shop-items:{vendor.id}",
+        )
+
+
 def _vendor_out(
     db: Session,
     vendor: Vendor,
@@ -257,8 +306,12 @@ def _vendor_out(
         offers_delivery=vendor.offers_delivery,
         offers_shipping=vendor.offers_shipping,
         policies=vendor.policies,
+        hours=vendor.hours,
+        hours_note=vendor.hours_note,
         business_id=vendor.business_id,
         banner_url=urls.get(vendor.banner_path or ""),
+        follower_count=_follower_count(db, vendor.id),
+        following=_is_following(db, vendor.id, viewer.id) if viewer is not None else None,
         product_count=product_count or 0,
         plan=effective_plan(get_subscription(db, vendor.id), get_settings()),
         created_at=vendor.created_at,
@@ -601,6 +654,25 @@ def my_vendors(
     return [_vendor_out(db, v, profile, storage) for v in rows]
 
 
+@vendors.get("/following", response_model=list[VendorSummaryOut])
+def followed_vendors(
+    db: Session = Depends(get_db),
+    profile: Profile = Depends(get_current_profile),
+    storage: PhotoStorage | None = Depends(get_storage),
+) -> list[VendorSummaryOut]:
+    """Shops the signed-in member follows (active ones), most recently followed first."""
+    rows = db.scalars(
+        select(Vendor)
+        .join(VendorFollow, VendorFollow.vendor_id == Vendor.id)
+        .where(VendorFollow.profile_id == profile.id, Vendor.status == VendorStatus.ACTIVE)
+        .order_by(VendorFollow.created_at.desc())
+        .limit(200)
+    ).unique()
+    vendors_ = list(rows)
+    urls = _sign(storage, [p for v in vendors_ for p in _vendor_paths(v)])
+    return [_summary(v, urls) for v in vendors_]
+
+
 @vendors.get("/review-queue", response_model=list[VendorOut])
 def vendor_review_queue(
     db: Session = Depends(get_db),
@@ -888,6 +960,10 @@ def create_product(
     if product.status in PUBLIC_PRODUCT_STATUSES:
         require_room(db, vendor.id, settings, product)
     db.add(product)
+    db.flush()
+    if product.status == ProductStatus.ACTIVE:
+        db.refresh(product)
+        _tell_followers(db, product)
     db.commit()
     db.refresh(product)
     return render_products([product], storage, private=True)[0]
@@ -1154,6 +1230,8 @@ def update_product(
             # Hidden by the plan limit: show it again if there's room now; editing is allowed.
             with contextlib.suppress(HTTPException):
                 require_room(db, product.vendor_id, settings, product)
+    if not was_public and product.status == ProductStatus.ACTIVE:
+        _tell_followers(db, product)
     db.commit()
     db.refresh(product)
     return render_products([product], storage, private=True, db=db)[0]
@@ -1328,3 +1406,61 @@ def update_inquiry(
     db.commit()
     db.refresh(inquiry)
     return _inquiry_out(inquiry, _sign(storage, _vendor_paths(vendor)), for_vendor=True)
+
+
+# ---------------------------------------------------------------- follow, QR code
+
+
+@vendors.put("/{vendor_id}/follow", response_model=FollowOut)
+def follow_vendor(
+    vendor_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    profile: Profile = Depends(get_current_profile),
+) -> FollowOut:
+    vendor = _get_vendor(db, vendor_id)
+    if vendor.status != VendorStatus.ACTIVE:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Shop not found")
+    if not _is_following(db, vendor.id, profile.id):
+        db.add(VendorFollow(vendor_id=vendor.id, profile_id=profile.id))
+        with contextlib.suppress(IntegrityError):  # a double click: already following
+            db.commit()
+        db.rollback()
+    return FollowOut(following=True, follower_count=_follower_count(db, vendor.id))
+
+
+@vendors.delete("/{vendor_id}/follow", response_model=FollowOut)
+def unfollow_vendor(
+    vendor_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    profile: Profile = Depends(get_current_profile),
+) -> FollowOut:
+    vendor = _get_vendor(db, vendor_id)
+    row = db.get(VendorFollow, (vendor.id, profile.id))
+    if row is not None:
+        db.delete(row)
+        db.commit()
+    return FollowOut(following=False, follower_count=_follower_count(db, vendor.id))
+
+
+@vendors.get(
+    "/{slug}/qr.svg",
+    response_class=Response,
+    responses={200: {"content": {"image/svg+xml": {}}}},
+)
+def vendor_qr(
+    slug: str,
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> Response:
+    """A QR code for the shop's page (for a stall, a flyer or a shop window)."""
+    vendor = db.scalars(select(Vendor).where(Vendor.slug == slug.lower())).first()
+    if vendor is None or vendor.status != VendorStatus.ACTIVE:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Shop not found")
+    url = f"{settings.site_url.rstrip('/')}/business/{vendor.slug}"
+    buf = io.BytesIO()
+    segno.make(url, error="m").save(buf, kind="svg", scale=10, border=2, xmldecl=False)
+    return Response(
+        buf.getvalue(),
+        media_type="image/svg+xml",
+        headers={"Cache-Control": "public, max-age=86400"},
+    )

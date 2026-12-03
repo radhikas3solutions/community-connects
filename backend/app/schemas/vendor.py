@@ -69,6 +69,40 @@ def _website(v: str | None) -> str | None:
 
 # ---------------------------------------------------------------- vendors
 
+DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+_TIME = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
+
+
+def clean_hours(v: object) -> dict[str, list[list[str]]] | None:
+    """Opening hours: {"mon": [["09:00", "13:00"], ["14:00", "18:00"]]}. Up to 3 ranges a day,
+    in order and not overlapping; "24:00" may close a day. Days left out are closed. An empty
+    week means hours aren't set."""
+    if v is None:
+        return None
+    if not isinstance(v, dict):
+        raise ValueError("Opening hours must list days")
+    out: dict[str, list[list[str]]] = {}
+    for day, ranges in v.items():
+        if day not in DAYS:
+            raise ValueError(f"Unknown day: {day}")
+        if not isinstance(ranges, list) or len(ranges) > 3:
+            raise ValueError("Up to 3 opening times a day")
+        cleaned: list[list[str]] = []
+        for r in ranges:
+            if not isinstance(r, list | tuple) or len(r) != 2:
+                raise ValueError("Each opening time needs a start and an end")
+            start, end = (str(x).strip() for x in r)
+            if not _TIME.match(start) or not (_TIME.match(end) or end == "24:00"):
+                raise ValueError("Use times like 09:00 and 18:30")
+            if end <= start:
+                raise ValueError("Closing time must be after opening time")
+            if cleaned and start < cleaned[-1][1]:
+                raise ValueError("Opening times overlap")
+            cleaned.append([start, end])
+        if cleaned:
+            out[day] = cleaned
+    return {d: out[d] for d in DAYS if d in out} or None
+
 
 class VendorBase(BaseModel):
     category_id: int | None = None
@@ -96,6 +130,13 @@ class VendorBase(BaseModel):
     offers_delivery: bool | None = None
     offers_shipping: bool | None = None
     policies: str | None = Field(default=None, max_length=5000)
+    hours: dict[str, list[list[str]]] | None = None
+    hours_note: str | None = Field(default=None, max_length=200)
+
+    @field_validator("hours", mode="before")
+    @classmethod
+    def _hours(cls, v: object) -> object:
+        return clean_hours(v)
 
     @field_validator(
         "name",
@@ -114,6 +155,7 @@ class VendorBase(BaseModel):
         "zip_code",
         "service_area",
         "policies",
+        "hours_note",
         mode="before",
     )
     @classmethod
@@ -234,8 +276,12 @@ class VendorOut(VendorSummaryOut):
     offers_delivery: bool
     offers_shipping: bool
     policies: str | None
+    hours: dict[str, list[list[str]]] | None = None
+    hours_note: str | None = None
     business_id: uuid.UUID | None
     banner_url: str | None = None
+    follower_count: int = 0
+    following: bool | None = None  # signed-in viewers only
     product_count: int = 0
     plan: Plan = Plan.FREE  # the plan whose limits apply now
     # For the vendor's own members (and staff) only.
@@ -499,3 +545,8 @@ class HubOverviewOut(BaseModel):
     storefront_missing: list[str] | None
     not_tracked: list[str]
     tips: list[HubTipOut]
+
+
+class FollowOut(BaseModel):
+    following: bool
+    follower_count: int

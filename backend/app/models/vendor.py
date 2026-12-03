@@ -21,6 +21,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    func,
     text,
 )
 from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR, UUID
@@ -118,6 +119,10 @@ class Vendor(TimestampMixin, Base):
     is_verified: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     review_note: Mapped[str | None] = mapped_column(String(500))
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Opening hours by day: {"mon": [["09:00", "18:00"]], ...}; a missing day is closed.
+    # None: the shop hasn't set hours (shown as nothing, not as "closed").
+    hours: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    hours_note: Mapped[str | None] = mapped_column(String(200))  # "By appointment on Sundays"
 
     search_vector = mapped_column(TSVECTOR, Computed(VENDOR_SEARCH_SQL, persisted=True))
 
@@ -125,6 +130,21 @@ class Vendor(TimestampMixin, Base):
     members: Mapped[list["VendorMember"]] = relationship(
         lazy="selectin", cascade="all, delete-orphan", passive_deletes=True
     )
+
+
+class VendorFollow(Base):
+    """A member following a shop: they hear about its new items."""
+
+    __tablename__ = "vendor_follows"
+    __table_args__ = (Index("ix_vendor_follows_profile_created", "profile_id", "created_at"),)
+
+    vendor_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("vendors.id", ondelete="CASCADE"), primary_key=True
+    )
+    profile_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("profiles.id", ondelete="CASCADE"), primary_key=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class VendorMember(TimestampMixin, Base):

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Container } from "@/components/ui/Container";
 import { getDictionary } from "@/i18n/server";
 import { getCategories } from "@/lib/api";
+import { PUBLIC_API_URL, SITE_URL } from "@/lib/env";
 import { vendorName } from "@/lib/shop";
 import { requireMyVendor } from "../load";
 import { StorefrontForm } from "../StorefrontForm";
@@ -28,7 +29,39 @@ export default async function StorefrontSettingsPage() {
         <PhotoUpload vendorId={vendor.id} kind="logo" current={vendor.logo_url} label={f.logo} t={f} />
         <PhotoUpload vendorId={vendor.id} kind="banner" current={vendor.banner_url} label={f.banner} t={f} />
       </div>
-      <StorefrontForm vendor={vendor} categories={cats.data} lang={lang} t={f} />
+      {vendor.status === "active" && (
+        <section aria-labelledby="qr-heading" className="mt-6 flex flex-wrap items-center gap-4 rounded-[var(--radius-card)] border border-line bg-surface p-4" lang={lang}>
+          {/* eslint-disable-next-line @next/next/no-img-element -- SVG from the API */}
+          <img
+            src={`${PUBLIC_API_URL}/api/v1/vendors/${vendor.slug}/qr.svg`}
+            alt={f.qrTitle}
+            width={128}
+            height={128}
+            className="size-32 rounded-lg border border-line bg-white"
+          />
+          <div className="min-w-0 flex-1 space-y-2 text-sm">
+            <h2 id="qr-heading" className="text-lg font-bold">
+              {f.qrTitle}
+            </h2>
+            <p className="text-muted">{f.qrHelp}</p>
+            <p>
+              <span className="font-medium">{f.shareLink}:</span>{" "}
+              <a href={`/business/${vendor.slug}`} className="break-all text-brand-700 hover:underline">
+                {`${SITE_URL.replace(/^https?:\/\//, "")}/business/${vendor.slug}`}
+              </a>
+            </p>
+            <a
+              href={`${PUBLIC_API_URL}/api/v1/vendors/${vendor.slug}/qr.svg`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-block font-semibold text-brand-700 hover:underline"
+            >
+              ⬇ {f.qrDownload}
+            </a>
+          </div>
+        </section>
+      )}
+      <StorefrontForm vendor={vendor} categories={cats.data} lang={lang} t={f} days={t.shop.days} closed={t.shop.closed} />
     </Container>
   );
 }

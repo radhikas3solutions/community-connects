@@ -7,7 +7,7 @@ import type { Dictionary } from "@/i18n/dictionaries";
 import { PlaceSearch } from "@/components/PlaceSearch";
 import { BrowserApiError, browserApi } from "@/lib/browser-api";
 import { countryName, countryOptions, type Place } from "@/lib/geo";
-import type { Category, Language, Vendor } from "@/lib/types";
+import { WEEKDAYS, type Category, type Language, type Vendor, type Weekday } from "@/lib/types";
 import { Field, inputClass as input } from "./Field";
 
 const TEXT_FIELDS = [
@@ -38,6 +38,18 @@ type Flag = (typeof FLAGS)[number];
 
 const orNull = (s: string) => s.trim() || null;
 
+type DayHours = { open: boolean; from: string; to: string };
+
+/** One opening time per day in the form (the API allows up to three). */
+function initialHours(vendor?: Vendor): Record<Weekday, DayHours> {
+  return Object.fromEntries(
+    WEEKDAYS.map((d) => {
+      const first = vendor?.hours?.[d]?.[0];
+      return [d, { open: Boolean(first), from: first?.[0] ?? "10:00", to: first?.[1] ?? "18:00" }];
+    }),
+  ) as Record<Weekday, DayHours>;
+}
+
 type Props = {
   vendor?: Vendor;
   categories: Category[];
@@ -45,10 +57,13 @@ type Props = {
   initialCategory?: string;
   lang: Language;
   t: Dictionary["vendor"]["form"];
+  /** Weekday names and "Closed" (from the shop dictionary). */
+  days?: Dictionary["shop"]["days"];
+  closed?: string;
 };
 
 /** Create a shop (no `vendor`) or edit its details. */
-export function StorefrontForm({ vendor, categories, initialCategory, lang, t }: Props) {
+export function StorefrontForm({ vendor, categories, initialCategory, lang, t, days, closed }: Props) {
   const router = useRouter();
   const [f, setF] = useState<Record<TextField, string>>(
     () => Object.fromEntries(TEXT_FIELDS.map((k) => [k, (vendor?.[k] as string | null) ?? ""])) as Record<TextField, string>,
@@ -66,6 +81,8 @@ export function StorefrontForm({ vendor, categories, initialCategory, lang, t }:
     const picked = categories.find((c) => c.slug === initialCategory);
     return picked ? String(picked.id) : "";
   });
+  const [hours, setHours] = useState(() => initialHours(vendor));
+  const [hoursNote, setHoursNote] = useState(vendor?.hours_note ?? "");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const set = (key: TextField) => (e: { target: { value: string } }) => {
@@ -95,6 +112,13 @@ export function StorefrontForm({ vendor, categories, initialCategory, lang, t }:
       show_exact_address: showExact,
       category_id: categoryId ? Number(categoryId) : null,
     };
+    if (vendor) {
+      const week = Object.fromEntries(
+        WEEKDAYS.filter((d) => hours[d].open).map((d) => [d, [[hours[d].from, hours[d].to]]]),
+      );
+      body.hours = Object.keys(week).length ? week : null;
+      body.hours_note = orNull(hoursNote);
+    }
     if (body.slug) body.slug = String(body.slug).toLowerCase();
     else delete body.slug; // created from the name / left unchanged
     try {
@@ -269,6 +293,56 @@ export function StorefrontForm({ vendor, categories, initialCategory, lang, t }:
       <Field label={t.policies} htmlFor="policies" hint={t.policiesHelp}>
         {area("policies", 3)}
       </Field>
+      {vendor && (
+        <fieldset className="space-y-2 rounded-xl border border-line p-4">
+          <legend className="px-1 font-semibold">{t.hoursTitle}</legend>
+          <p className="text-xs text-muted">{t.hoursHelp}</p>
+          {WEEKDAYS.map((d) => (
+            <div key={d} className="flex flex-wrap items-center gap-2 text-sm">
+              <label className="flex w-36 items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={hours[d].open}
+                  onChange={(e) => setHours((prev) => ({ ...prev, [d]: { ...prev[d], open: e.target.checked } }))}
+                  className="size-4"
+                />
+                {days?.[d] ?? d}
+              </label>
+              {hours[d].open ? (
+                <>
+                  <input
+                    type="time"
+                    aria-label={`${days?.[d] ?? d} ${t.opens}`}
+                    value={hours[d].from}
+                    onChange={(e) => setHours((prev) => ({ ...prev, [d]: { ...prev[d], from: e.target.value } }))}
+                    className={`${input} h-9 w-32`}
+                  />
+                  <span aria-hidden>–</span>
+                  <input
+                    type="time"
+                    aria-label={`${days?.[d] ?? d} ${t.closes}`}
+                    value={hours[d].to}
+                    onChange={(e) => setHours((prev) => ({ ...prev, [d]: { ...prev[d], to: e.target.value } }))}
+                    className={`${input} h-9 w-32`}
+                  />
+                </>
+              ) : (
+                <span className="text-muted">{closed}</span>
+              )}
+            </div>
+          ))}
+          <Field label={t.hoursNote} htmlFor="hours_note">
+            <input
+              id="hours_note"
+              value={hoursNote}
+              maxLength={200}
+              placeholder={t.hoursNotePlaceholder}
+              onChange={(e) => setHoursNote(e.target.value)}
+              className={input}
+            />
+          </Field>
+        </fieldset>
+      )}
 
       {message && (
         <p role={message.kind === "error" ? "alert" : "status"} className={message.kind === "error" ? "text-red-700" : "font-semibold text-brand-700"}>

@@ -15,6 +15,7 @@ from app.models.vendor import (
     ProductImage,
     ProductVariant,
     Vendor,
+    VendorFollow,
     VendorInvitation,
     VendorMember,
 )
@@ -47,6 +48,7 @@ __all__ = [
     "StripeEvent",
     "Vendor",
     "VendorInvitation",
+    "VendorFollow",
     "VendorMember",
     "VendorSubscription",
     "VendorView",
