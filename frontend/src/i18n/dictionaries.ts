@@ -14,6 +14,7 @@ const en = {
     notifications: "Notifications",
     signIn: "Sign in",
     account: "My account",
+    myShop: "My shop",
     signOut: "Sign out",
   },
   search: {
@@ -1103,6 +1104,7 @@ const te: Dictionary = {
     notifications: "నోటిఫికేషన్లు",
     signIn: "సైన్ ఇన్",
     account: "నా ఖాతా",
+    myShop: "నా దుకాణం",
     signOut: "సైన్ అవుట్",
   },
   search: {

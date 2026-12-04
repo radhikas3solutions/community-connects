@@ -73,11 +73,14 @@ export function Header({
   lang,
   signedIn,
   counts = { chats: 0, notifications: 0 },
+  shop = null,
 }: {
   t: Dictionary;
   lang: Language;
   signedIn: boolean;
   counts?: { chats: number; notifications: number };
+  /** The member's shop, shown on the right and linking to the Business Hub. */
+  shop?: { name: string; logo: string | null; icon: string | null } | null;
 }) {
   const link = "shrink-0 rounded-full px-3 py-1.5 text-ink/80 hover:bg-brand-50 hover:text-ink";
   return (
@@ -108,10 +111,43 @@ export function Header({
             </>
           )}
           <LanguageToggle lang={lang} />
+          {signedIn && shop && (
+            <Link
+              href="/vendor"
+              title={`${t.nav.myShop}: ${shop.name}`}
+              aria-label={`${t.nav.myShop}: ${shop.name}`}
+              className="flex max-w-[11rem] items-center gap-2 rounded-full border border-line py-1 pr-1 pl-1 text-sm font-semibold text-ink hover:bg-brand-50 sm:pr-3 lg:max-w-[14rem]"
+            >
+              {shop.logo ? (
+                // eslint-disable-next-line @next/next/no-img-element -- signed storage URL
+                <img src={shop.logo} alt="" className="size-7 shrink-0 rounded-full object-cover" />
+              ) : (
+                <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-full bg-brand-50">
+                  {shop.icon ?? "🏪"}
+                </span>
+              )}
+              <span className="hidden truncate sm:inline" lang={lang}>
+                {shop.name}
+              </span>
+            </Link>
+          )}
           {signedIn ? (
-            <ButtonLink href="/account" variant="secondary" size="sm">
-              {t.nav.account}
-            </ButtonLink>
+            <>
+              {/* Phones: an icon, so the shop link and account both fit beside the language toggle. */}
+              <span className="sm:hidden">
+                <IconLink href="/account" label={t.nav.account} count={0}>
+                  <svg {...ICON}>
+                    <circle cx="12" cy="8" r="4" />
+                    <path d="M4 21a8 8 0 0 1 16 0" />
+                  </svg>
+                </IconLink>
+              </span>
+              <span className="hidden sm:block">
+                <ButtonLink href="/account" variant="secondary" size="sm">
+                  {t.nav.account}
+                </ButtonLink>
+              </span>
+            </>
           ) : (
             <ButtonLink href="/login" variant="primary" size="sm">
               {t.nav.signIn}
