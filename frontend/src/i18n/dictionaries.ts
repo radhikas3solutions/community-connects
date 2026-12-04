@@ -1,7 +1,7 @@
 // UI strings. Telugu copy is a first pass: get native-speaker review before launch.
 const en = {
   brand: "AskMitra",
-  tagline: "Northern Virginia's neighborhood marketplace",
+  tagline: "Your neighborhood marketplace",
   nav: {
     browse: "Classifieds",
     directory: "Directory",
@@ -144,10 +144,11 @@ const en = {
     },
     ctaSell: "Snap & sell",
     ctaBrowse: "Browse classifieds",
-    askPlaceholder: "Ask: a dentist in Aldie, a Telugu tutor, a free crib…",
+    askPlaceholder: "Ask: a dentist nearby, a math tutor, a free crib…",
     quick: { free: "Donations", wanted: "Wanted", directory: "Local businesses", events: "Events & movies" },
     marketplace: "Classifieds by category",
-    community: "Indian & Telugu community",
+    community: "Community Connect",
+    communityIn: "Community Connect · {area}",
     directory: "Businesses & professionals",
     recent: "Newest classifieds",
     nearYou: "Near you",
@@ -389,7 +390,7 @@ const en = {
     edit: "Edit",
   },
   footer: {
-    madeFor: "Made with care for the Northern Virginia community.",
+    madeFor: "Made with care for local communities.",
     privacy: "Privacy",
     terms: "Terms",
     getApp: "📲 Get the app",
@@ -450,8 +451,8 @@ const en = {
     title: "Ask Mitra",
     intro:
       "Ask in plain words, in English or Telugu. The assistant searches the directory and the marketplace for you.",
-    greeting: "Hi! What are you looking for? For example a dentist in Aldie, a Telugu-speaking tutor, or a free crib.",
-    examples: ["Dentist in Aldie", "Telugu-speaking tutor in Ashburn", "Anyone giving away furniture?"],
+    greeting: "Hi! What are you looking for? For example a dentist nearby, a math tutor, or a free crib.",
+    examples: ["Dentist near me", "Math tutor nearby", "Anyone giving away furniture?"],
     placeholder: "Ask anything you're looking for…",
     send: "Ask",
     thinking: "Searching…",
@@ -1089,7 +1090,7 @@ export type Dictionary = typeof en;
 
 const te: Dictionary = {
   brand: "ఆస్క్ మిత్ర",
-  tagline: "నార్తర్న్ వర్జీనియా పొరుగువారి మార్కెట్‌ప్లేస్",
+  tagline: "మీ పొరుగు మార్కెట్‌ప్లేస్",
   nav: {
     browse: "క్లాసిఫైడ్స్",
     directory: "డైరెక్టరీ",
@@ -1230,10 +1231,11 @@ const te: Dictionary = {
     },
     ctaSell: "ఫోటో తీసి అమ్మండి",
     ctaBrowse: "ప్రకటనలు చూడండి",
-    askPlaceholder: "అడగండి: ఆల్డీలో డెంటిస్ట్, తెలుగు ట్యూటర్, ఉచిత క్రిబ్…",
+    askPlaceholder: "అడగండి: దగ్గరలో డెంటిస్ట్, మ్యాథ్స్ ట్యూటర్, ఉచిత క్రిబ్…",
     quick: { free: "విరాళాలు", wanted: "కావాలి", directory: "స్థానిక వ్యాపారాలు", events: "కార్యక్రమాలు & సినిమాలు" },
     marketplace: "వర్గాల వారీగా",
-    community: "భారతీయ & తెలుగు సమాజం",
+    community: "కమ్యూనిటీ కనెక్ట్",
+    communityIn: "కమ్యూనిటీ కనెక్ట్ · {area}",
     directory: "వ్యాపారాలు & నిపుణులు",
     recent: "కొత్త క్లాసిఫైడ్స్",
     nearYou: "మీ దగ్గర",
@@ -1465,7 +1467,7 @@ const te: Dictionary = {
     edit: "మార్చండి",
   },
   footer: {
-    madeFor: "నార్తర్న్ వర్జీనియా సమాజం కోసం ప్రేమతో తయారు చేయబడింది.",
+    madeFor: "స్థానిక సమాజాల కోసం ప్రేమతో తయారు చేయబడింది.",
     privacy: "గోప్యత",
     terms: "నిబంధనలు",
     getApp: "📲 యాప్ పొందండి",
@@ -1525,8 +1527,8 @@ const te: Dictionary = {
   ask: {
     title: "మిత్రని అడగండి",
     intro: "మామూలు మాటల్లో, తెలుగులో లేదా ఇంగ్లీష్‌లో అడగండి. అసిస్టెంట్ మీ కోసం డైరెక్టరీలో, మార్కెట్‌ప్లేస్‌లో వెతుకుతుంది.",
-    greeting: "నమస్తే! మీకు ఏం కావాలి? ఉదాహరణకు ఆల్డీలో డెంటిస్ట్, తెలుగు మాట్లాడే ట్యూటర్, లేదా ఉచిత క్రిబ్.",
-    examples: ["ఆల్డీలో డెంటిస్ట్", "యాష్‌బర్న్‌లో తెలుగు ట్యూటర్", "ఎవరైనా ఫర్నిచర్ ఉచితంగా ఇస్తున్నారా?"],
+    greeting: "నమస్తే! మీకు ఏం కావాలి? ఉదాహరణకు దగ్గరలో డెంటిస్ట్, మ్యాథ్స్ ట్యూటర్, లేదా ఉచిత క్రిబ్.",
+    examples: ["దగ్గరలో డెంటిస్ట్", "దగ్గరలో మ్యాథ్స్ ట్యూటర్", "ఎవరైనా ఫర్నిచర్ ఉచితంగా ఇస్తున్నారా?"],
     placeholder: "మీరు వెతుకుతున్నది అడగండి…",
     send: "అడగండి",
     thinking: "వెతుకుతోంది…",

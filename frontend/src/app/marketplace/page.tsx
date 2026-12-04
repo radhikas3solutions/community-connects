@@ -11,7 +11,7 @@ import { ScrollRow } from "@/components/ScrollRow";
 
 export const metadata: Metadata = {
   title: "Marketplace",
-  description: "Sarees, jewelry, decor, books, sweets and caterers from small businesses in Northern Virginia.",
+  description: "Sarees, jewelry, decor, books, sweets and caterers from small businesses near you.",
 };
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;

@@ -7,7 +7,7 @@ import { AskChat } from "./AskChat";
 
 export const metadata: Metadata = {
   title: "Ask Mitra",
-  description: "Find doctors, dentists, tutors, helpers, restaurants and used items in Northern Virginia.",
+  description: "Find doctors, dentists, tutors, helpers, restaurants and used items near you.",
 };
 
 export default async function AskPage({ searchParams }: { searchParams: Promise<{ q?: string | string[] }> }) {

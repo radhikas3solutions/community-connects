@@ -36,9 +36,9 @@ const SPLASH = [
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: { default: "AskMitra · Northern Virginia", template: "%s · AskMitra" },
+  title: { default: "AskMitra · Community Connect", template: "%s · AskMitra" },
   description:
-    "Buy, sell and give away items, find local Indian & Telugu businesses, deals, jobs, movies and events in Northern Virginia.",
+    "Buy, sell, rent and give away items, and find local businesses, deals, jobs and events in your community.",
   appleWebApp: {
     capable: true,
     title: "AskMitra",

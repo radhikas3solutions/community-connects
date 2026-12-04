@@ -3,10 +3,10 @@ import type { MetadataRoute } from "next";
 /** Makes the site installable ("Add to Home Screen" / "Install app") with the AskMitra icon. */
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "AskMitra · Northern Virginia",
+    name: "AskMitra · Community Connect",
     short_name: "AskMitra",
     description:
-      "Find doctors, dentists, restaurants, tutors and helpers, and buy, sell or give away items in Northern Virginia.",
+      "Find doctors, dentists, restaurants, tutors and helpers, and buy, sell or give away items in your community.",
     id: "/",
     start_url: "/",
     scope: "/",

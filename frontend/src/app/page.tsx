@@ -25,6 +25,8 @@ export default async function HomePage() {
   // A member without a ZIP (or one we couldn't find) is asked for it.
   const askForZip = Boolean(profile) && area?.source !== "profile";
   const areaLabel = area && area.source !== "missing" && area.label ? area.label : null;
+  // "Community Connect · Ashburn": the member's own town, else the area of their connection.
+  const communityPlace = (area?.source === "profile" && profile?.city) || areaLabel;
 
   const marketplace = topLevel(cats.data.filter((c) => c.kind === "marketplace"));
   const general = marketplace.filter((c) => !c.is_community_specific);
@@ -161,7 +163,7 @@ export default async function HomePage() {
           </Section>
         )}
         {community.length > 0 && (
-          <Section title={t.home.community}>
+          <Section title={communityPlace ? t.home.communityIn.replace("{area}", communityPlace) : t.home.community}>
             <CategoryGrid categories={community} lang={lang} hrefFor={(c) => `/listings?category=${c.slug}`} />
           </Section>
         )}
