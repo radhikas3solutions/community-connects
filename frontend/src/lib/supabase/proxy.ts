@@ -36,8 +36,11 @@ export async function updateSession(request: NextRequest) {
   const signedIn = Boolean(data?.claims?.sub);
 
   const { pathname } = request.nextUrl;
-  if (!signedIn && PROTECTED_PREFIXES.some((p) => pathname.startsWith(p))) {
-    const url = new URL(`/login?next=${encodeURIComponent(pathname)}`, requestOrigin(request));
+  // Whole path segments only: "/sell" and "/sell/..." are protected, "/sell-new" is public.
+  if (!signedIn && PROTECTED_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`))) {
+    // Keep the query too, so "/sell?type=free" (Donate) still opens on Donate after signing in.
+    const next = pathname + request.nextUrl.search;
+    const url = new URL(`/login?next=${encodeURIComponent(next)}`, requestOrigin(request));
     return NextResponse.redirect(url);
   }
   return response;

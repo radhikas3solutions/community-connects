@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { LanguageToggle } from "@/components/LanguageToggle";
-import { ScrollRow } from "@/components/ScrollRow";
+import { LanguageSelect } from "@/components/LanguageSelect";
+import { SectionNav } from "@/components/SectionNav";
 import { ButtonLink } from "@/components/ui/Button";
 import { Container } from "@/components/ui/Container";
 import type { Dictionary } from "@/i18n/dictionaries";
@@ -82,7 +82,18 @@ export function Header({
   /** The member's shop, shown on the right and linking to the Business Hub. */
   shop?: { name: string; logo: string | null; icon: string | null } | null;
 }) {
-  const link = "shrink-0 rounded-full px-3 py-1.5 text-ink/80 hover:bg-brand-50 hover:text-ink";
+  const n = t.nav;
+  // The marketplace sections, in the order the homepage shows them.
+  const sections: [string, string][] = [
+    ["/", n.home],
+    ["/give", n.giveBack],
+    ["/share", n.share],
+    ["/rentvogue", n.rentVogue],
+    ["/rentals", n.rentals],
+    ["/sell-new", n.sellNew],
+    ["/buy", n.buy],
+    ["/directory", n.localServices],
+  ];
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-surface/95 backdrop-blur">
       <Container className="flex h-16 items-center gap-4 md:h-[4.5rem] md:gap-6">
@@ -95,13 +106,21 @@ export function Header({
         <SearchBar t={t.search} id="site-search" className="hidden flex-1 md:block" />
 
         <div className="ml-auto flex shrink-0 items-center gap-1 whitespace-nowrap sm:gap-2 md:ml-0">
+          {/* Phones get Create, Messages and Profile in the bottom bar instead. */}
+          <span className="hidden md:block">
+            <ButtonLink href="/sell" variant="accent" size="sm">
+              {n.createListing}
+            </ButtonLink>
+          </span>
           {signedIn && (
             <>
-              <IconLink href="/messages" label={t.nav.messages} count={counts.chats}>
-                <svg {...ICON}>
-                  <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.4A8 8 0 1 1 21 12Z" />
-                </svg>
-              </IconLink>
+              <span className="hidden md:block">
+                <IconLink href="/messages" label={t.nav.messages} count={counts.chats}>
+                  <svg {...ICON}>
+                    <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.4A8 8 0 1 1 21 12Z" />
+                  </svg>
+                </IconLink>
+              </span>
               <IconLink href="/notifications" label={t.nav.notifications} count={counts.notifications}>
                 <svg {...ICON}>
                   <path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
@@ -110,13 +129,13 @@ export function Header({
               </IconLink>
             </>
           )}
-          <LanguageToggle lang={lang} />
+          <LanguageSelect lang={lang} label={n.language} />
           {signedIn && shop && (
             <Link
               href="/vendor"
               title={`${t.nav.myShop}: ${shop.name}`}
               aria-label={`${t.nav.myShop}: ${shop.name}`}
-              className="flex max-w-[11rem] items-center gap-2 rounded-full border border-line py-1 pr-1 pl-1 text-sm font-semibold text-ink hover:bg-brand-50 sm:pr-3 lg:max-w-[14rem]"
+              className="flex max-w-[11rem] items-center gap-2 rounded-full border border-line py-1 pr-1 pl-1 text-sm font-semibold text-ink hover:bg-brand-50 lg:pr-3 lg:max-w-[14rem]"
             >
               {shop.logo ? (
                 // eslint-disable-next-line @next/next/no-img-element -- signed storage URL
@@ -126,15 +145,15 @@ export function Header({
                   {shop.icon ?? "🏪"}
                 </span>
               )}
-              <span className="hidden truncate sm:inline" lang={lang}>
+              <span className="hidden truncate lg:inline" lang={lang}>
                 {shop.name}
               </span>
             </Link>
           )}
           {signedIn ? (
             <>
-              {/* Phones: an icon, so the shop link and account both fit beside the language toggle. */}
-              <span className="sm:hidden">
+              {/* Tablets: an icon, so everything fits; phones use the bottom bar's Profile. */}
+              <span className="hidden md:block lg:hidden">
                 <IconLink href="/account" label={t.nav.account} count={0}>
                   <svg {...ICON}>
                     <circle cx="12" cy="8" r="4" />
@@ -142,7 +161,7 @@ export function Header({
                   </svg>
                 </IconLink>
               </span>
-              <span className="hidden sm:block">
+              <span className="hidden lg:block">
                 <ButtonLink href="/account" variant="secondary" size="sm">
                   {t.nav.account}
                 </ButtonLink>
@@ -160,19 +179,9 @@ export function Header({
         <SearchBar t={t.search} id="site-search-mobile" />
       </Container>
 
-      <nav aria-label="Main" className="border-t border-line">
+      <nav aria-label={n.sections} className="border-t border-line">
         <Container>
-          <ScrollRow className="flex gap-1 py-1.5 text-sm font-medium whitespace-nowrap md:justify-center md:gap-4">
-            <Link href="/listings" className={link}>
-              {t.nav.browse}
-            </Link>
-            <Link href="/marketplace" className={link}>
-              {t.nav.shop}
-            </Link>
-            <Link href="/directory" className={link}>
-              {t.nav.directory}
-            </Link>
-          </ScrollRow>
+          <SectionNav items={sections} lang={lang} />
         </Container>
       </nav>
     </header>

@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { AskWidget } from "@/components/AskWidget";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
+import { MobileTabBar } from "@/components/MobileTabBar";
 import { RegisterServiceWorker } from "@/components/RegisterServiceWorker";
 import { getDictionary } from "@/i18n/server";
 import { getMyVendors, getUnreadCounts } from "@/lib/api";
@@ -71,7 +72,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const shop = v ? { name: vendorName(v, lang), logo: v.logo_url, icon: v.category?.icon ?? null } : null;
   return (
     <html lang={lang} className={`${inter.variable} ${serif.variable} ${telugu.variable}`}>
-      <body className="flex min-h-dvh flex-col font-sans">
+      {/* Phones: room at the bottom for the tab bar. */}
+      <body className="flex min-h-dvh flex-col pb-[calc(4rem+env(safe-area-inset-bottom))] font-sans md:pb-0">
         <a
           href="#main"
           className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded focus:bg-surface focus:p-2"
@@ -84,6 +86,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         </main>
         <Footer t={t} />
         <AskWidget lang={lang} t={t.ask} signedIn={Boolean(session)} />
+        <MobileTabBar t={t.nav} signedIn={Boolean(session)} unreadChats={counts?.chats ?? 0} />
         <RegisterServiceWorker />
       </body>
     </html>
