@@ -8,8 +8,15 @@ import type { Plan, Subscription, Vendor } from "@/lib/types";
 
 const input = "w-full rounded-xl border border-line bg-surface px-3 py-2";
 
+type Plans = Dictionary["plans"];
+/** Plain strings only: functions can't be passed from a server page to a client component. */
+export type PlanOverrideStrings = Pick<
+  Plans,
+  "names" | "adminTitle" | "adminHint" | "adminShop" | "adminPlan" | "adminNone" | "adminUntil" | "adminNote" | "adminSave" | "adminNotFound" | "error"
+> & { adminSaved: string };
+
 /** Admin: give a shop a plan without payment (partners, early vendors), or take it back. */
-export function PlanOverrideForm({ t }: { t: Dictionary["plans"] }) {
+export function PlanOverrideForm({ t }: { t: PlanOverrideStrings }) {
   const [shop, setShop] = useState("");
   const [plan, setPlan] = useState<Plan | "">("pro");
   const [until, setUntil] = useState("");
@@ -33,7 +40,7 @@ export function PlanOverrideForm({ t }: { t: Dictionary["plans"] }) {
           note: note.trim() || null,
         }),
       });
-      setResult({ ok: true, text: t.adminSaved(t.names[sub.plan]) });
+      setResult({ ok: true, text: t.adminSaved.replace("{plan}", t.names[sub.plan]) });
     } catch (err) {
       const notFound = err instanceof BrowserApiError && (err.status === 404 || err.status === 422);
       setResult({ ok: false, text: notFound ? t.adminNotFound : err instanceof Error ? err.message : t.error });
