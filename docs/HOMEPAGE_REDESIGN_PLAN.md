@@ -52,6 +52,10 @@ string translated, additive reversible migrations, data-moving migrations tested
    say otherwise. RentVogue keeps sarees and lehengas next to evening gowns and Indo-Western wear,
    so it is not presented as a single-community feature.
 
+**Decided 2026-12-04:** start H1; H2 uses **next-intl** with Claude-drafted translations marked beta
+until native review; homepage uses **real listing and shop photos** until proper photography exists.
+Decisions 4–7 are still open.
+
 ## 3. Phases
 
 Each phase is its own feature branch and pull request, tested (backend tests, lint, typecheck, phone
@@ -59,7 +63,7 @@ and desktop checks) and approved before merging. Nothing deploys without approva
 
 | Phase | Scope | Database | Size |
 |---|---|---|---|
-| **H1 Homepage and navigation** | New hero (headline, description, Ask search, location chip, Explore Marketplace, Create a Listing), section order from the brief built from existing data (free → Give Back, wanted + free → Share, rent with clothing categories → RentVogue, other rent → Rent & Borrow, shops → Sell New, listings + shop items → Buy & Discover, newest, directory, How it works, real counts for impact); new desktop nav with Create Listing; mobile bottom bar (Home, Explore, Create, Messages, Profile); landing pages that pre-filter existing searches. Language control becomes a dropdown (still EN / TE). Ivory background and type refresh using the existing tokens. | None | M |
+| **H1 Homepage and navigation** (built, branch `homepage-redesign`) | New hero (headline, description, Ask search, location chip, Explore Marketplace, Create a Listing), section order from the brief built from existing data (free → Give Back, wanted + free → Share, rent with clothing categories → RentVogue, other rent → Rent & Borrow, shops → Sell New, listings + shop items → Buy & Discover, newest, directory, How it works, real counts for impact); new desktop nav with Create Listing; mobile bottom bar (Home, Explore, Create, Messages, Profile); landing pages that pre-filter existing searches. Language control becomes a dropdown (still EN / TE). Ivory background and type refresh using the existing tokens. | None | M |
 | **H2 Languages** | next-intl, 12 languages (10 machine-drafted, marked beta), first-visit prompt (skippable, never auto-switches from browser or location), guest preference in a cookie, members in `profiles.preferred_language`, RTL for Arabic, translated category names, Ask Mitra replies in the user's language | Extend `Language` enum; `category_translations` | L |
 | **H3 Listing intents and safety** | Listing intents: donate, share / lend, borrow request, rent, sell new, sell used, wanted. Availability dates, pickup notes, lend-return tracking. Report-listing button, reports queue for moderators, prohibited items policy page | New intent column (backfilled from `listing_type`), `listing_reports`, loan fields | M |
 | **H4 Give Back** | Donation centres and charities in the directory: accepted items, hours, contact, verification status with date and who verified, search by item and distance; donation drives and requests | `businesses.kind` gains `donation_center` / `charity`; `accepted_items`; verification fields | M |

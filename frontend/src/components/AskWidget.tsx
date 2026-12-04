@@ -77,7 +77,7 @@ export function AskWidget({ lang, t, signedIn }: { lang: Language; t: Dictionary
           type="button"
           onClick={() => setOpen(true)}
           aria-haspopup="dialog"
-          className="fixed right-4 bottom-4 z-40 flex items-center gap-2 rounded-full bg-accent-500 px-5 py-3 font-semibold text-white shadow-lg hover:bg-accent-600 sm:right-6 sm:bottom-6"
+          className="fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-40 flex items-center gap-2 rounded-full bg-accent-500 px-5 py-3 font-semibold text-white shadow-lg hover:bg-accent-600 sm:right-6 md:bottom-6"
           lang={lang}
         >
           <span aria-hidden>✨</span> {t.launcher}
