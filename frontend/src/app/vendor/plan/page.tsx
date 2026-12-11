@@ -77,7 +77,6 @@ export default async function VendorPlanPage({ searchParams }: { searchParams: S
         canPay={vendor.my_role === "owner"}
         approved={vendor.status === "active"}
         lang={lang}
-        t={p}
       />
     </Container>
   );

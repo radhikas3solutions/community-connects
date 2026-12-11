@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
-import type { Dictionary } from "@/i18n/dictionaries";
+import { dictionaries } from "@/i18n/dictionaries";
 import { BrowserApiError, browserApi } from "@/lib/browser-api";
 import { money } from "@/lib/shop";
 import type { BillingInterval, Language, PlanInfo, Subscription } from "@/lib/types";
@@ -16,11 +16,12 @@ type Props = {
   /** False while the shop waits for review. */
   approved: boolean;
   lang: Language;
-  t: Dictionary["plans"];
 };
 
 /** Plan cards with a monthly / yearly switch; paying and managing happen on Stripe. */
-export function PlanActions({ vendorId, plans, sub, canPay, approved, lang, t }: Props) {
+export function PlanActions({ vendorId, plans, sub, canPay, approved, lang }: Props) {
+  // Read here, not passed in: this text includes functions, which a server page can't hand to a client component.
+  const t = dictionaries[lang].plans;
   const [interval, setInterval] = useState<BillingInterval>(sub.interval ?? "month");
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);

@@ -3,7 +3,6 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
-import type { Dictionary } from "@/i18n/dictionaries";
 import { BrowserApiError, browserApi } from "@/lib/browser-api";
 
 type Props = {
@@ -12,12 +11,12 @@ type Props = {
   freeSlot: boolean;
   /** "$10", or null when boosts aren't on sale (billing off, or not the owner). */
   price: string | null;
-  days: number;
-  t: Dictionary["plans"];
+  /** Ready-made strings only: a client component can't be given the dictionary's functions. */
+  labels: { hint: string; boost: string; featureFree: string; redirecting: string; error: string };
 };
 
 /** "Feature free" (Pro's monthly slot) or "Boost · $10" (Stripe Checkout). */
-export function BoostButton({ productId, freeSlot, price, days, t }: Props) {
+export function BoostButton({ productId, freeSlot, price, labels }: Props) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -38,14 +37,14 @@ export function BoostButton({ productId, freeSlot, price, days, t }: Props) {
       }
     } catch (err) {
       setBusy(false);
-      setError(err instanceof BrowserApiError && err.code !== "error" ? err.message : t.boostError);
+      setError(err instanceof BrowserApiError && err.code !== "error" ? err.message : labels.error);
     }
   }
 
   return (
     <span className="flex flex-col items-end gap-1">
-      <Button size="sm" variant="secondary" disabled={busy} onClick={run} title={t.boostHint(days)}>
-        ⭐ {busy && !freeSlot ? t.redirecting : freeSlot ? t.featureFree : t.boost(price ?? "")}
+      <Button size="sm" variant="secondary" disabled={busy} onClick={run} title={labels.hint}>
+        ⭐ {busy && !freeSlot ? labels.redirecting : freeSlot ? labels.featureFree : labels.boost}
       </Button>
       {error && (
         <span role="alert" className="text-xs text-red-700">

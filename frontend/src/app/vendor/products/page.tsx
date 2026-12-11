@@ -41,6 +41,13 @@ export default async function VendorProductsPage({ searchParams }: { searchParam
       ? money(catalog.data.boost_price_cents, lang)
       : null;
   const freeSlot = canBoost && (sub?.featured_left ?? 0) > 0;
+  const boostLabels = {
+    hint: p.boostHint(catalog.data.boost_days),
+    boost: p.boost(boostPrice ?? ""),
+    featureFree: p.featureFree,
+    redirecting: p.redirecting,
+    error: p.boostError,
+  };
   const boostDone = (Array.isArray(sp.boost) ? sp.boost[0] : sp.boost) === "success";
 
   return (
@@ -105,8 +112,7 @@ export default async function VendorProductsPage({ searchParams }: { searchParam
                   productId={item.id}
                   freeSlot={freeSlot}
                   price={boostPrice}
-                  days={catalog.data.boost_days}
-                  t={p}
+                  labels={boostLabels}
                 />
               )}
               {item.plan_hidden && (
