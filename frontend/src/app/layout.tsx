@@ -7,12 +7,9 @@ import { Header } from "@/components/Header";
 import { MobileTabBar } from "@/components/MobileTabBar";
 import { RegisterServiceWorker } from "@/components/RegisterServiceWorker";
 import { getDictionary } from "@/i18n/server";
-import { getMyVendors, getUnreadCounts } from "@/lib/api";
-import { vendorName } from "@/lib/shop";
+import { getUnreadCounts } from "@/lib/api";
 import { SITE_URL } from "@/lib/env";
 import { getSession } from "@/lib/supabase/server";
-import { cookies } from "next/headers";
-import { SHOP_COOKIE } from "./vendor/shop-cookie";
 import "./globals.css";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
@@ -59,17 +56,7 @@ export const viewport: Viewport = { themeColor: "#ffffff", width: "device-width"
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const [{ lang, t }, session] = await Promise.all([getDictionary(), getSession()]);
-  const [counts, vendors, jar] = session
-    ? await Promise.all([
-        getUnreadCounts(session.accessToken),
-        getMyVendors(session.accessToken).catch(() => []),
-        cookies(),
-      ])
-    : [undefined, [], null];
-  // The shop picked in the Business Hub's switcher, else the first one the member runs.
-  const chosen = jar?.get(SHOP_COOKIE)?.value;
-  const v = vendors.find((x) => x.id === chosen) ?? vendors[0];
-  const shop = v ? { name: vendorName(v, lang), logo: v.logo_url, icon: v.category?.icon ?? null } : null;
+  const counts = session ? await getUnreadCounts(session.accessToken) : undefined;
   return (
     <html lang={lang} className={`${inter.variable} ${serif.variable} ${telugu.variable}`}>
       {/* Phones: room at the bottom for the tab bar. */}
@@ -80,7 +67,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         >
           Skip to content
         </a>
-        <Header t={t} lang={lang} signedIn={Boolean(session)} counts={counts} shop={shop} />
+        <Header t={t} lang={lang} signedIn={Boolean(session)} counts={counts} />
         <main id="main" className="flex-1">
           {children}
         </main>

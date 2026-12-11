@@ -1,4 +1,3 @@
-import Image from "next/image";
 import Link from "next/link";
 import { CategoryGrid } from "@/components/CategoryGrid";
 import { CardGrid, EmptyState, HomeSection } from "@/components/home/HomeSection";
@@ -10,6 +9,7 @@ import { Container } from "@/components/ui/Container";
 import { getDictionary } from "@/i18n/server";
 import { getCategories, searchDirectory, searchListings, searchVendors } from "@/lib/api";
 import { topLevel } from "@/lib/categories";
+import { getMyShop } from "@/lib/my-shop";
 import { getViewerArea, nearParams } from "@/lib/near";
 import { giveItems, newProducts, preOwnedItems, rentalItems, rentVogueItems, shareItems } from "@/lib/sections";
 import { vendorName } from "@/lib/shop";
@@ -61,10 +61,8 @@ export default async function HomePage() {
     [L.impact.shops, totals[2].data.total, "/marketplace"],
     [L.impact.services, totals[3].data.total, "/directory"],
   ] as const;
-  // Real photos from current listings and shop items for the hero (no stock imagery).
-  const heroPhotos = [...products.data.items.map((p) => p.images[0]), ...latest.items.map((l) => l.images[0])]
-    .filter((img): img is NonNullable<typeof img> => Boolean(img))
-    .slice(0, 3);
+  // The member's own shop sits beside the hero text (no product or listing photos there).
+  const myShop = await getMyShop(lang);
   const listingGrid = (items: Listing[]) => (
     <CardGrid>
       {items.slice(0, ROW).map((l) => (
@@ -79,7 +77,7 @@ export default async function HomePage() {
     <>
       {/* 2. Hero and AI search */}
       <section className="border-b border-line bg-brand-50">
-        <Container className="grid items-center gap-10 py-10 md:py-16 lg:grid-cols-[1.15fr_1fr]">
+        <Container className={`grid items-center gap-10 py-10 md:py-16 ${myShop ? "lg:grid-cols-[1.15fr_1fr]" : ""}`}>
           <div lang={lang}>
             <p className="text-sm font-semibold tracking-wide text-accent-600">{L.tagline}</p>
             <h1 className="mt-3 text-4xl leading-tight text-ink md:text-5xl lg:text-[3.4rem]">{L.headline}</h1>
@@ -127,21 +125,33 @@ export default async function HomePage() {
             </div>
           </div>
 
-          {heroPhotos.length >= 2 && (
-            <ul aria-hidden className="hidden grid-cols-2 gap-3 lg:grid">
-              {heroPhotos.map((img, i) => (
-                <li key={img.id} className={i === 0 ? "row-span-2" : ""}>
-                  <Image
-                    src={img.url}
-                    alt=""
-                    width={img.width}
-                    height={img.height}
-                    unoptimized
-                    className={`w-full rounded-[1.25rem] object-cover ${i === 0 ? "h-full min-h-80" : "aspect-[4/3]"}`}
-                  />
-                </li>
-              ))}
-            </ul>
+          {myShop && (
+            <Link
+              href="/vendor"
+              lang={lang}
+              className="flex items-center gap-4 rounded-[1.25rem] border border-line bg-surface p-5 shadow-sm hover:border-brand-200 lg:flex-col lg:justify-center lg:gap-5 lg:p-10 lg:text-center"
+            >
+              {myShop.logo ? (
+                // eslint-disable-next-line @next/next/no-img-element -- signed storage URL
+                <img src={myShop.logo} alt="" className="size-16 shrink-0 rounded-full object-cover lg:size-28" />
+              ) : (
+                <span
+                  aria-hidden
+                  className="grid size-16 shrink-0 place-items-center rounded-full bg-brand-50 text-3xl lg:size-28 lg:text-5xl"
+                >
+                  {myShop.icon ?? "🏪"}
+                </span>
+              )}
+              <span className="min-w-0">
+                <span className="block text-sm font-semibold tracking-wide text-accent-600">{t.nav.myShop}</span>
+                <span className="mt-1 block truncate font-serif text-2xl font-semibold text-ink lg:text-3xl">
+                  {myShop.name}
+                </span>
+                <span className="mt-2 block text-sm font-semibold text-ink underline underline-offset-4 lg:mt-4">
+                  {t.shop.manage}
+                </span>
+              </span>
+            </Link>
           )}
         </Container>
       </section>

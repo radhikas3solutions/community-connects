@@ -73,14 +73,11 @@ export function Header({
   lang,
   signedIn,
   counts = { chats: 0, notifications: 0 },
-  shop = null,
 }: {
   t: Dictionary;
   lang: Language;
   signedIn: boolean;
   counts?: { chats: number; notifications: number };
-  /** The member's shop, shown on the right and linking to the Business Hub. */
-  shop?: { name: string; logo: string | null; icon: string | null } | null;
 }) {
   const n = t.nav;
   // The marketplace sections, in the order the homepage shows them.
@@ -130,26 +127,6 @@ export function Header({
             </>
           )}
           <LanguageSelect lang={lang} label={n.language} />
-          {signedIn && shop && (
-            <Link
-              href="/vendor"
-              title={`${t.nav.myShop}: ${shop.name}`}
-              aria-label={`${t.nav.myShop}: ${shop.name}`}
-              className="flex max-w-[11rem] items-center gap-2 rounded-full border border-line py-1 pr-1 pl-1 text-sm font-semibold text-ink hover:bg-brand-50 lg:pr-3 lg:max-w-[14rem]"
-            >
-              {shop.logo ? (
-                // eslint-disable-next-line @next/next/no-img-element -- signed storage URL
-                <img src={shop.logo} alt="" className="size-7 shrink-0 rounded-full object-cover" />
-              ) : (
-                <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-full bg-brand-50">
-                  {shop.icon ?? "🏪"}
-                </span>
-              )}
-              <span className="hidden truncate lg:inline" lang={lang}>
-                {shop.name}
-              </span>
-            </Link>
-          )}
           {signedIn ? (
             <>
               {/* Tablets: an icon, so everything fits; phones use the bottom bar's Profile. */}
